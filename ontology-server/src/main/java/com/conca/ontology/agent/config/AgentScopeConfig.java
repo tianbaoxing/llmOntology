@@ -15,7 +15,8 @@ import io.agentscope.harness.agent.HarnessAgent;
  * {@link HarnessAgentFactory}，本类只负责两件事：
  * - llmBaseUrl：内置 HTTP 工具回连本服务的 base-url（主智能体与自建智能体注册表共用）；
  * - harnessAgent：启动期主智能体单例（modelName = app.agent.model；key 未配置注册为
- *   NullBean，问答接口返回明确错误）。Studio 对接只在主智能体装配后执行一次。
+ *   NullBean，问答接口返回明确错误）。Studio 对接须在主智能体装配前执行：
+ *   SDK 在 Agent 构造时快照 systemHooks，晚注册的 StudioMessageHook 不生效。
  *
  * @author tianbaoxing
  * @date 2026-08-20
@@ -52,11 +53,11 @@ public class AgentScopeConfig {
             return null;
         }
 
-        HarnessAgent agent = factory.build(model);
-
         // AgentScope Studio 可视化对接（可选）：初始化成功后自动注册 Run、
-        // 全局挂 StudioMessageHook 推送消息、全局注册 OTLP Tracer 上报 Trace；
-        // Studio 未启动时降级告警，不阻断主服务（只在主智能体装配后执行一次）
+        // 全局挂 StudioMessageHook 推送消息、全局注册 OTLP Tracer 上报 Trace。
+        // 必须在 HarnessAgent 装配前执行：SDK 在 Agent 构造时快照 systemHooks，
+        // 晚于此时机注册的 StudioMessageHook 不会挂到 agent 上（message_table 将无数据）；
+        // Studio 未启动时降级告警，不阻断主服务（只在主智能体装配前执行一次）
         if (studioUrl != null && !studioUrl.isBlank()) {
             try {
                 StudioManager.init()
@@ -70,6 +71,8 @@ public class AgentScopeConfig {
                 log.warn("AgentScope Studio 连接失败（{}），本次运行不推送可视化数据：{}", studioUrl, e.getMessage());
             }
         }
+
+        HarnessAgent agent = factory.build(model);
         return agent;
     }
 }
