@@ -19,6 +19,7 @@ import io.agentscope.core.agent.AgentBase;
 import io.agentscope.core.tracing.TracerRegistry;
 import io.agentscope.core.tracing.telemetry.TelemetryTracer;
 import java.net.URI;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
@@ -127,6 +128,7 @@ public class StudioManager {
      */
     public static class Builder {
         private final StudioConfig.Builder configBuilder;
+        private final AtomicBoolean wsDegraded = new AtomicBoolean(false);
 
         private Builder() {
             this.configBuilder = StudioConfig.builder();
@@ -206,7 +208,9 @@ public class StudioManager {
          *   <li>Builds the configuration</li>
          *   <li>Creates HTTP and WebSocket clients</li>
          *   <li>Registers the run with Studio</li>
-         *   <li>Establishes WebSocket connection</li>
+         *   <li>Establishes WebSocket connection (non-fatal: on failure, degrades to HTTP-only
+         *       mode and traces/messages are still pushed; the socket keeps retrying in the
+         *       background)</li>
          * </ol>
          *
          * @return A Mono that completes when initialization succeeds
@@ -235,14 +239,36 @@ public class StudioManager {
                     .then(
                             Mono.defer(
                                     () ->
-                                            // Connect WebSocket
+                                            // Connect WebSocket. A failure here is NOT fatal:
+                                            // traces and messages are pushed via HTTP, and the
+                                            // socket keeps retrying in the background, so we
+                                            // degrade to HTTP-only mode and continue.
                                             wsClient.connect()
                                                     .doOnSuccess(
                                                             v ->
                                                                     logger.info(
                                                                             "Studio integration"
                                                                                 + " initialized"
-                                                                                + " successfully"))))
+                                                                                + " successfully"))
+                                                    .onErrorResume(
+                                                            e -> {
+                                                                wsDegraded.set(true);
+                                                                logger.warn(
+                                                                        "Studio WebSocket"
+                                                                            + " connection failed,"
+                                                                            + " degrading to"
+                                                                            + " HTTP-only mode."
+                                                                            + " Traces and"
+                                                                            + " messages will"
+                                                                            + " still be pushed;"
+                                                                            + " interactive user"
+                                                                            + " input via Studio"
+                                                                            + " UI is unavailable"
+                                                                            + " until the socket"
+                                                                            + " reconnects.",
+                                                                        e);
+                                                                return Mono.empty();
+                                                            })))
                     .doOnSuccess(
                             (v) -> {
                                 AgentBase.addSystemHook(
@@ -257,6 +283,15 @@ public class StudioManager {
                                 }
                                 TracerRegistry.register(
                                         TelemetryTracer.builder().endpoint(traceEndpoint).build());
+                                if (wsDegraded.get()) {
+                                    logger.warn(
+                                            "Studio socket connection previously failed; traces"
+                                                    + " data will continue to be pushed to: {}",
+                                            traceEndpoint);
+                                } else {
+                                    logger.info(
+                                            "Pushing traces data to: {}", traceEndpoint);
+                                }
                             })
                     .doOnError(e -> logger.error("Failed to initialize Studio", e))
                     .onErrorResume(
