@@ -109,6 +109,22 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .mi-field textarea { min-height: 48px; resize: vertical; }
 .mi-field.full { grid-column: 1 / -1; }
 .mi-field input[readonly] { background: #f9fafb; color: #6b7280; }
+
+/* ---------- MCP 管理 Tab（mm- 前缀，与 ag-/mi- 隔离） ---------- */
+.mm-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 9999; align-items: center; justify-content: center; }
+.mm-modal.open { display: flex; }
+.mm-modal-box { background: #fff; border-radius: 8px; width: 640px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
+.mm-modal-box h3 { margin: 0; padding: 14px 20px; border-bottom: 1px solid #e5e7eb; color: #1e40af; display: flex; justify-content: space-between; align-items: center; }
+.mm-modal-box h3 .x { cursor: pointer; font-size: 18px; color: #6b7280; padding: 0 8px; }
+.mm-modal-body { flex: 1; overflow: auto; padding: 14px 20px; }
+.mm-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e5e7eb; }
+.mm-flag { display: inline-block; border-radius: 999px; padding: 0 7px; font-size: 11px; cursor: pointer; user-select: none; }
+.mm-flag.ok { background: #dcfce7; color: #166534; cursor: default; }
+.mm-flag.fail { background: #fef2f2; color: #b91c1c; cursor: default; }
+.mm-flag.unprobed { background: #f3f4f6; color: #6b7280; cursor: default; }
+.mm-flag.on { background: #dcfce7; color: #166534; }
+.mm-flag.off { background: #f3f4f6; color: #6b7280; }
+.ag-row.cols-mcp { grid-template-columns: 130px 1fr 120px auto auto; }
 </style>
 </head>
 <body>
@@ -116,6 +132,7 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   <div class="page-tabs">
     <a class="ptab active" data-tab="agents" onclick="agSwitchTab('agents')">智能体管理</a>
     <a class="ptab" data-tab="models" onclick="agSwitchTab('models')">模型管理</a>
+    <a class="ptab" data-tab="mcp" onclick="agSwitchTab('mcp')">MCP 管理</a>
   </div>
 
   <!-- Tab 1：智能体管理（现有内容，逻辑零改动） -->
@@ -212,8 +229,15 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 
     <div class="ag-section">
       <h3>⑦ MCP 外接（Streamable HTTP 优先，失败自动退回 SSE；最多 10 个）</h3>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap">
+        <select id="ag-mcp-registry" style="border:1px solid #d1d5db; border-radius:6px; padding:6px 8px; font-size:12px; max-width:380px">
+          <option value="">从 MCP 注册表选择端点…</option>
+        </select>
+        <button class="btn sm" onclick="agAddMcpFromRegistry()">＋ 从注册表添加</button>
+        <span class="ag-mini">以快照内联保存到智能体定义，注册表后续变更不影响已保存智能体</span>
+      </div>
       <div id="ag-mcp-rows"></div>
-      <button class="btn sm" onclick="agAddMcp()">＋ 添加 MCP 端点</button>
+      <button class="btn sm" onclick="agAddMcp()">＋ 手动添加 MCP 端点</button>
     </div>
 
     <div class="ag-section">
@@ -267,6 +291,63 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
     </div>
     <div id="mi-tbl-wrap">加载中…</div>
     <div class="mi-pager" id="mi-pager"></div>
+  </div>
+
+  <!-- Tab 3：MCP 管理（mcp_info 注册表） -->
+  <div id="tab-mcp" class="ag-wrap" style="display:none">
+    <div class="ag-head">
+      <h2>MCP 管理 <span class="ag-hint">MCP 端点注册表：主智能体装配读取启用行注册外接工具；变更后模型级实例自动重建（主智能体单例重启生效）；智能体向导可直接引用；最多 10 个</span></h2>
+      <button class="btn primary" onclick="mmOpenCreate()">＋ 新建端点</button>
+    </div>
+    <div id="mm-list-body">加载中…</div>
+  </div>
+</div>
+
+<!-- MCP 端点新增/编辑对话框 -->
+<div class="mm-modal" id="mm-modal">
+  <div class="mm-modal-box">
+    <h3><span id="mm-modal-title">新建 MCP 端点</span><span class="x" onclick="mmCloseModal()">×</span></h3>
+    <div class="mm-modal-body">
+      <div class="ag-grid2">
+        <div class="ag-field">
+          <label>名称 <span class="hint">1-30 字，唯一，作 MCP 客户端名</span></label>
+          <input type="text" id="mm-f-name" maxlength="30" placeholder="如：weather">
+        </div>
+        <div class="ag-field">
+          <label>描述 <span class="hint">≤200 字</span></label>
+          <input type="text" id="mm-f-desc" maxlength="200" placeholder="一句话说明该端点提供什么工具">
+        </div>
+      </div>
+      <div class="ag-field">
+        <label>端点 URL <span class="hint">完整地址，如 http://localhost:8765/mcp 或 http://localhost:8765/sse</span></label>
+        <input type="text" id="mm-f-url" maxlength="500" placeholder="http://localhost:8765/mcp">
+      </div>
+      <div class="ag-grid2">
+        <div class="ag-field">
+          <label>传输方式 <span class="hint">自动 = Streamable HTTP 优先，失败退回 SSE</span></label>
+          <select id="mm-f-transport">
+            <option value="">自动（推荐）</option>
+            <option value="streamable">Streamable HTTP</option>
+            <option value="sse">SSE</option>
+          </select>
+        </div>
+        <div class="ag-field">
+          <label>状态 <span class="hint">停用后主智能体装配跳过该端点</span></label>
+          <select id="mm-f-enabled">
+            <option value="1">启用</option>
+            <option value="0">停用</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px">
+        <button class="btn sm" onclick="mmTest()">🔌 测试连接</button>
+        <span id="mm-test-result" style="font-size:12px"></span>
+      </div>
+    </div>
+    <div class="mm-modal-foot">
+      <button class="btn" onclick="mmCloseModal()">取消</button>
+      <button class="btn primary" onclick="mmSave()">保存</button>
+    </div>
   </div>
 </div>
 
@@ -373,6 +454,7 @@ function agOpenCreate() {
   $('ag-f-maxiters').value = '0';
   $('ag-test-model-result').textContent = '';
   agRenderChips(); agRenderHttpRows(); agRenderMcpRows(); agRenderSubRows();
+  agLoadMcpRegistry();
   agShowForm(true);
 }
 
@@ -392,6 +474,7 @@ async function agOpenEdit(id) {
     agMcps = (d.mcps || []).map(m => ({ name: m.name || '', url: m.url || '', transport: m.transport || '' }));
     agSubagents = (d.subagents || []).map(s => ({ ...s }));
     agRenderChips(); agRenderHttpRows(); agRenderMcpRows(); agRenderSubRows();
+    agLoadMcpRegistry();
     $('ag-test-model-result').textContent = '';
     agShowForm(true);
   } catch (e) { showMsg('读取详情失败：' + e.message, false); }
@@ -444,6 +527,25 @@ function agRenderHttpRows() {
 }
 
 /* ---------- 表单：MCP 行 ---------- */
+let agMcpRegistry = [];   // 注册表启用行（向导「从注册表选择」下拉数据）
+async function agLoadMcpRegistry() {
+  try {
+    agMcpRegistry = await api('GET', '/api/mcp/enabled');
+  } catch (e) { agMcpRegistry = []; }   // 注册表未配置时下拉为空，手动添加不受影响
+  $('ag-mcp-registry').innerHTML = '<option value="">从 MCP 注册表选择端点…</option>' +
+    agMcpRegistry.map((m, i) =>
+      `<option value="${i}">${esc(m.name)}（${esc(m.url)}）</option>`).join('');
+}
+function agAddMcpFromRegistry() {
+  const sel = $('ag-mcp-registry');
+  const m = agMcpRegistry[parseInt(sel.value, 10)];
+  if (!m) { showMsg('请先在下拉框选择端点', false); return; }
+  if (agMcps.length >= 10) { showMsg('MCP 端点最多 10 个', false); return; }
+  if (agMcps.some(x => x.url === m.url)) { showMsg('该端点已在列表中', false); return; }
+  agMcps.push({ name: m.name || '', url: m.url || '', transport: m.transport || '' });
+  agRenderMcpRows();
+  sel.value = '';
+}
 function agAddMcp() {
   if (agMcps.length >= 10) { showMsg('MCP 端点最多 10 个', false); return; }
   agMcps.push({ name: '', url: '', transport: '' });
@@ -454,17 +556,23 @@ function agRenderMcpRows() {
     <div class="ag-row cols-mcp">
       <input type="text" placeholder="名称（如 weather）" value="${esc(m.name)}" oninput="agMcps[${i}].name=this.value">
       <input type="text" placeholder="URL http://host/mcp" value="${esc(m.url)}" oninput="agMcps[${i}].url=this.value">
+      <select onchange="agMcps[${i}].transport=this.value">
+        <option value=""${!m.transport ? ' selected' : ''}>自动</option>
+        <option value="streamable"${m.transport === 'streamable' ? ' selected' : ''}>streamable</option>
+        <option value="sse"${m.transport === 'sse' ? ' selected' : ''}>sse</option>
+      </select>
       <button class="test" onclick="agTestMcp(${i})">测试</button>
       <button class="del" onclick="agMcps.splice(${i},1);agRenderMcpRows()">删除</button>
     </div>`).join('');
 }
 async function agTestMcp(i) {
-  const url = agMcps[i].url;
+  const m = agMcps[i];
   const out = $('ag-test-model-result');
   out.textContent = 'MCP 探测中…'; out.className = 'ag-mini';
   try {
-    const r = await api('POST', '/api/agents/test-mcp', { url });
-    out.textContent = r.ok ? `MCP 连接成功，远端工具：${(r.tools || []).join(', ') || '(无工具)'}`
+    const r = await api('POST', '/api/mcp/test', { url: m.url, transport: m.transport || '' });
+    out.textContent = r.ok
+      ? `MCP 连接成功（${r.transport}），远端工具：${(r.tools || []).join(', ') || '(无工具)'}`
       : r.detail;
     out.className = r.ok ? 'ag-ok' : 'ag-err';
   } catch (e) { out.textContent = '失败：' + e.message; out.className = 'ag-err'; }
@@ -721,13 +829,15 @@ const MI_GROUPS = [
 const MI_SPECS = {};
 MI_GROUPS.forEach(g => g.fs.forEach(f => { MI_SPECS[f.k] = f; }));
 
-/** 二级 Tab 切换（互斥显示；模型管理首次激活时懒加载列表） */
+/** 二级 Tab 切换（互斥显示；模型管理/MCP 管理首次激活时懒加载列表） */
 function agSwitchTab(tab) {
   document.querySelectorAll('.page-tabs .ptab').forEach(el =>
     el.classList.toggle('active', el.dataset.tab === tab));
   $('tab-agents').style.display = tab === 'agents' ? '' : 'none';
   $('tab-models').style.display = tab === 'models' ? '' : 'none';
+  $('tab-mcp').style.display = tab === 'mcp' ? '' : 'none';
   if (tab === 'models' && !miLoaded) { miLoaded = true; miLoadList(); }
+  if (tab === 'mcp' && !mmLoaded) { mmLoaded = true; mmLoadList(); }
 }
 
 /* ---------- 列表 ---------- */
@@ -975,6 +1085,145 @@ async function miDelete(i) {
     if (miRows.length === 1 && miState.page > 1) miState.page--; // 当前页删空回退一页
     await miLoadList();
   } catch (e) { showMsg('删除失败：' + e.message, false); }
+}
+
+/* ================== MCP 管理（mm- 前缀，与 ag-/mi- 隔离） ================== */
+let mmLoaded = false;   // Tab 首次激活才加载列表（懒加载）
+let mmEditing = null;   // null=新建；否则列表行对象（编辑模式）
+let mmRows = [];        // 当前列表数据（操作按钮按行索引定位）
+
+/** 传输方式显示文案 */
+function mmTransportLabel(t) {
+  return t === 'streamable' ? 'streamable' : t === 'sse' ? 'sse' : '自动';
+}
+
+/** 变更生效提示（模型级实例已驱逐重建；主智能体单例重启生效） */
+function mmSavedMsg(action) {
+  showMsg(`已${action}：模型级实例将按新注册表重建（主智能体单例重启后生效）`, true);
+}
+
+/* ---------- 列表 ---------- */
+async function mmLoadList() {
+  try {
+    mmRows = await api('GET', '/api/mcp');
+    mmRenderTable();
+  } catch (e) { showMsg('MCP 列表加载失败：' + e.message, false); }
+}
+
+function mmRenderTable() {
+  const body = $('mm-list-body');
+  if (!mmRows.length) {
+    body.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px 0">还没有 MCP 端点，点右上角「新建端点」开始注册。</div>';
+    return;
+  }
+  const rows = mmRows.map((m, i) => [
+    `<b>${esc(m.name)}</b><div class="ag-mini">${esc(m.id)} · ${esc(m.owner)}</div>`,
+    `<span class="mi-c" title="${esc(m.url)}" style="display:inline-block;max-width:260px">${esc(m.url)}</span>`,
+    mmTransportLabel(m.transport),
+    `<span class="mm-flag ${m.enabled ? 'on' : 'off'}" onclick="mmToggle(${i})"
+      title="点击切换启停">${m.enabled ? '启用' : '停用'}</span>`,
+    `<span class="mm-flag ${esc(m.lastStatus || 'unprobed')}">${esc(m.lastStatus || 'unprobed')}</span>`,
+    `<span title="${esc((m.toolsCache || []).join(', '))}">${m.toolCount || 0}</span>`,
+    m.lastProbeAt ? esc(String(m.lastProbeAt).replace('T', ' ').slice(0, 19)) : '—',
+    `<div class="acts">
+      <button class="btn sm" onclick="mmProbe(${i})">探测</button>
+      <button class="btn sm" onclick="mmOpenEdit(${i})">编辑</button>
+      <button class="btn sm" onclick="mmDelete(${i})">删除</button>
+    </div>`
+  ]);
+  body.innerHTML = table(['名称', 'URL', '传输', '状态', '探测', '工具数', '最近探测', '操作'], rows);
+}
+
+/* ---------- 启停 / 探测 / 删除 ---------- */
+async function mmToggle(i) {
+  const m = mmRows[i];
+  if (!m) return;
+  try {
+    await api('POST', `/api/mcp/${m.id}/toggle`);
+    mmSavedMsg(m.enabled ? '停用' : '启用');
+    await mmLoadList();
+  } catch (e) { showMsg('操作失败：' + e.message, false); }
+}
+
+async function mmProbe(i) {
+  const m = mmRows[i];
+  if (!m) return;
+  showMsg('探测中…', true);
+  try {
+    const r = await api('POST', `/api/mcp/${m.id}/probe`);
+    showMsg(r.lastStatus === 'ok'
+      ? `连接成功（${r.probeTransport || mmTransportLabel(r.transport)}）：工具 ${r.toolCount} 个`
+      : '探测失败，请检查端点服务与地址', r.lastStatus === 'ok');
+    await mmLoadList();
+  } catch (e) { showMsg('探测失败：' + e.message, false); }
+}
+
+async function mmDelete(i) {
+  const m = mmRows[i];
+  if (!m) return;
+  if (!confirm(`确认删除 MCP 端点「${m.name}」？引用它的已保存智能体不受影响（快照语义）。`)) return;
+  try {
+    await api('DELETE', '/api/mcp/' + m.id);
+    mmSavedMsg('删除');
+    await mmLoadList();
+  } catch (e) { showMsg('删除失败：' + e.message, false); }
+}
+
+/* ---------- 新增/编辑弹框 ---------- */
+function mmOpenCreate() {
+  mmEditing = null;
+  $('mm-modal-title').textContent = '新建 MCP 端点';
+  $('mm-f-name').value = ''; $('mm-f-desc').value = ''; $('mm-f-url').value = '';
+  $('mm-f-transport').value = ''; $('mm-f-enabled').value = '1';
+  $('mm-test-result').textContent = '';
+  $('mm-modal').classList.add('open');
+}
+
+function mmOpenEdit(i) {
+  const m = mmRows[i];
+  if (!m) return;
+  mmEditing = m;
+  $('mm-modal-title').textContent = `编辑 MCP 端点：${m.name}`;
+  $('mm-f-name').value = m.name; $('mm-f-desc').value = m.description || '';
+  $('mm-f-url').value = m.url; $('mm-f-transport').value = m.transport || '';
+  $('mm-f-enabled').value = m.enabled ? '1' : '0';
+  $('mm-test-result').textContent = '';
+  $('mm-modal').classList.add('open');
+}
+
+function mmCloseModal() { $('mm-modal').classList.remove('open'); }
+
+/** 表单「测试连接」：按当前 url + transport 探测（不落库，返回实际生效传输方式与工具清单） */
+async function mmTest() {
+  const out = $('mm-test-result');
+  const body = { url: $('mm-f-url').value.trim(), transport: $('mm-f-transport').value };
+  out.textContent = '探测中…'; out.className = 'ag-mini';
+  try {
+    const r = await api('POST', '/api/mcp/test', body);
+    out.textContent = r.ok
+      ? `连接成功（${r.transport}），远端工具：${(r.tools || []).join(', ') || '(无工具)'}`
+      : r.detail;
+    out.className = r.ok ? 'ag-ok' : 'ag-err';
+  } catch (e) { out.textContent = '失败：' + e.message; out.className = 'ag-err'; }
+}
+
+async function mmSave() {
+  const body = {
+    name: $('mm-f-name').value.trim(),
+    description: $('mm-f-desc').value.trim(),
+    url: $('mm-f-url').value.trim(),
+    transport: $('mm-f-transport').value,
+    enabled: $('mm-f-enabled').value === '1'
+  };
+  if (!body.name) { showMsg('名称必填（1-30 字符）', false); return; }
+  if (!body.url) { showMsg('端点 URL 必填', false); return; }
+  try {
+    if (mmEditing) await api('PUT', '/api/mcp/' + mmEditing.id, body);
+    else await api('POST', '/api/mcp', body);
+    mmCloseModal();
+    mmSavedMsg(mmEditing ? '保存' : '创建');
+    await mmLoadList();
+  } catch (e) { showMsg('保存失败：' + e.message, false); }
 }
 </script>
 </body>

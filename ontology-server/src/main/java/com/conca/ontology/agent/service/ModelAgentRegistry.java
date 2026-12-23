@@ -85,6 +85,21 @@ public class ModelAgentRegistry {
         }
     }
 
+    /**
+     * 全量驱逐（MCP 注册表变更后调用）：立即关闭全部模型级实例，
+     * 下次对话按新装配重建（进行中的流会被中断，用户重发即恢复；
+     * 主智能体启动期单例不经过本注册表，需重启生效）。
+     */
+    public void evictAll() {
+        int n = cache.size();
+        if (n == 0) {
+            return;
+        }
+        cache.values().forEach(ModelAgentRegistry::closeQuietly);
+        cache.clear();
+        log.info("模型级智能体实例已全量驱逐（{} 个），下次对话按新配置装配", n);
+    }
+
     @PreDestroy
     public void shutdown() {
         cache.values().forEach(ModelAgentRegistry::closeQuietly);

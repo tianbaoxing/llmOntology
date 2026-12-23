@@ -3,9 +3,11 @@ package com.conca.ontology.agent.config;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -22,14 +24,15 @@ import com.conca.ontology.agent.tool.SystemResourceTool;
 import com.conca.ontology.content.service.ContentSecurityService;
 import com.conca.ontology.disjoint.service.DisjointRuleService;
 import com.conca.ontology.disjoint.tool.DisjointRulesTool;
+import com.conca.ontology.mcp.entity.McpInfoEntity;
+import com.conca.ontology.mcp.service.McpEndpointConnector;
+import com.conca.ontology.mcp.service.McpInfoService;
 import com.conca.ontology.shared.db.AgentDistributedStores;
 import com.conca.ontology.shared.db.MySqlAgentStateStores;
 import com.conca.ontology.shared.web.ApiException;
 import com.conca.ontology.user.service.RolePermissionService;
 
 import io.agentscope.core.tool.Toolkit;
-import io.agentscope.core.tool.mcp.McpClientBuilder;
-import io.agentscope.core.tool.mcp.McpClientWrapper;
 import io.agentscope.extensions.model.openai.OpenAIChatModel;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.IsolationScope;
@@ -66,14 +69,18 @@ public class HarnessAgentFactory {
     private final String dataRootCfg;
     private final String skillsDir;
     private final boolean distributedStoreEnabled;
-    private final boolean mcpWeatherEnabled;
-    private final String mcpWeatherUrl;
     private final String llmBaseUrl;
     private final javax.sql.DataSource dataSource;
     private final DisjointRuleService disjointRuleService;
     private final GeoLocationService geoLocationService;
     private final ContentSecurityService contentSecurityService;
     private final RolePermissionService rolePermissionService;
+    /**
+     * McpInfoService 经 ObjectProvider 延迟解析：其构造链已注入 ModelAgentRegistry →
+     * 本工厂，直接构造注入会形成循环依赖（Spring Boot 2.6+ 默认禁止）；
+     * 装配发生在 build() 调用期（启动期单例/首次对话），届时容器早已就绪。
+     */
+    private final ObjectProvider<McpInfoService> mcpInfoServiceProvider;
 
     public HarnessAgentFactory(
             @Value("${app.title:图谱}") String title,
@@ -83,8 +90,7 @@ public class HarnessAgentFactory {
             @Value("${app.agent.data-root:data}") String dataRootCfg,
             @Value("${app.agent.skills-dir:}") String skillsDir,
             @Value("${app.agent.distributed-store.enabled:false}") boolean distributedStoreEnabled,
-            @Value("${app.mcp.weather.enabled:false}") boolean mcpWeatherEnabled,
-            @Value("${app.mcp.weather.url:http://localhost:8766/mcp}") String mcpWeatherUrl,
+            ObjectProvider<McpInfoService> mcpInfoServiceProvider,
             @Qualifier("llmBaseUrl") String llmBaseUrl,
             javax.sql.DataSource dataSource,
             DisjointRuleService disjointRuleService,
@@ -98,8 +104,7 @@ public class HarnessAgentFactory {
         this.dataRootCfg = dataRootCfg;
         this.skillsDir = skillsDir;
         this.distributedStoreEnabled = distributedStoreEnabled;
-        this.mcpWeatherEnabled = mcpWeatherEnabled;
-        this.mcpWeatherUrl = mcpWeatherUrl;
+        this.mcpInfoServiceProvider = mcpInfoServiceProvider;
         this.llmBaseUrl = llmBaseUrl;
         this.dataSource = dataSource;
         this.disjointRuleService = disjointRuleService;
@@ -165,10 +170,18 @@ public class HarnessAgentFactory {
         toolkit.registerTool(new SystemResourceTool());
         log.info("AgentScope Toolkit 已注册（model={}）：{}", modelName, toolkit.getToolNames());
 
-        // MCP 外接工具（可选）：Toolkit 原生 registerMcpClient 注册，工具 isMcp=true，
-        // 追踪/Studio 自动识别 tool_source=mcp；MCP 服务未启动时降级告警，不阻断主服务
-        if (mcpWeatherEnabled) {
-            registerMcpWeather(toolkit, mcpWeatherUrl);
+        // MCP 外接工具（注册表驱动）：mcp_info 表 enabled 行，Toolkit 原生 registerMcpClient
+        // 注册（工具 isMcp=true，追踪/Studio 自动识别 tool_source=mcp）；
+        // 自动传输 Streamable 优先→SSE 兜底，单端点失败降级告警不阻断装配（MCP 服务未启动同样降级）
+        List<McpInfoEntity> mcpEndpoints = mcpInfoServiceProvider.getObject().listEnabled();
+        for (McpInfoEntity mcp : mcpEndpoints) {
+            McpEndpointConnector.Registration reg = McpEndpointConnector.register(toolkit,
+                    mcp.getName(), mcp.getUrl(), mcp.getTransport(),
+                    Duration.ofSeconds(15), Duration.ofSeconds(20));
+            if (reg == null) {
+                log.warn("MCP 端点 [{}] 注册失败（url={}），本实例不提供该端点工具",
+                        mcp.getName(), mcp.getUrl());
+            }
         }
 
         HarnessAgent.Builder builder = HarnessAgent.builder()
@@ -216,54 +229,5 @@ public class HarnessAgentFactory {
         HarnessAgent agent = builder.build();
         log.info("HarnessAgent 已装配（model={}）", modelName);
         return agent;
-    }
-
-    /**
-     * 注册 weather MCP 客户端：优先 Streamable HTTP（官方主推），
-     * 失败退回 SSE（weather-mcp 同端口暴露 legacy /sse 端点）。
-     * 任何失败仅降级告警，不阻断主服务。
-     */
-    private static void registerMcpWeather(Toolkit toolkit, String url) {
-        McpClientWrapper streamable = null;
-        try {
-            streamable = McpClientBuilder.create("weather")
-                    .streamableHttpTransport(url)
-                    .timeout(Duration.ofSeconds(15))
-                    .buildSync();
-        } catch (Exception e) {
-            log.warn("MCP 客户端 [weather] Streamable 构建失败：{}", e.getMessage());
-        }
-        if (streamable != null && registerMcp(toolkit, streamable, url)) {
-            return;
-        }
-        // SSE 兜底：base url = 去掉 /mcp 后缀
-        String base = url.replaceAll("(?i)/mcp/?$", "");
-        try {
-            McpClientWrapper sse = McpClientBuilder.create("weather")
-                    .sseTransport(base)
-                    .timeout(Duration.ofSeconds(15))
-                    .buildSync();
-            registerMcp(toolkit, sse, base);
-        } catch (Exception e) {
-            log.warn("MCP 客户端 [weather] SSE 兜底也失败，本次运行不提供 MCP 工具：{}", e.getMessage());
-        }
-    }
-
-    /** 执行 initialize 握手并注册远端工具；成功打日志并挂关闭钩子，失败关连接返回 false。 */
-    private static boolean registerMcp(Toolkit toolkit, McpClientWrapper wrapper, String url) {
-        try {
-            toolkit.registerMcpClient(wrapper).block(Duration.ofSeconds(20));
-            log.info("MCP 客户端 [weather] 已注册（url={}），工具清单：{}", url, toolkit.getToolNames());
-            Runtime.getRuntime().addShutdownHook(new Thread(wrapper::close));
-            return true;
-        } catch (Exception e) {
-            log.warn("MCP 客户端 [weather] 注册失败（url={}）：{}", url, e.getMessage());
-            try {
-                wrapper.close();
-            } catch (Exception ignore) {
-                // 忽略关闭异常
-            }
-            return false;
-        }
     }
 }
