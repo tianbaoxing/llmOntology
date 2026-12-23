@@ -125,6 +125,47 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .mm-flag.on { background: #dcfce7; color: #166534; }
 .mm-flag.off { background: #f3f4f6; color: #6b7280; }
 .ag-row.cols-mcp { grid-template-columns: 130px 1fr 120px auto auto; }
+
+/* ---------- MCP 通信协议流程图（mf- 前缀，与 mm-/mi-/ag- 隔离） ---------- */
+#mm-flow-modal .mm-modal-box { width: 960px; }
+.mf-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.mf-tab { border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 999px; padding: 5px 14px; font-size: 12px; cursor: pointer; }
+.mf-tab:hover { border-color: #2563eb; }
+.mf-tab.active { background: #eff6ff; border-color: #2563eb; color: #1e40af; font-weight: 600; }
+.mf-panel { display: none; }
+.mf-panel.active { display: block; }
+.mf-sub { color: #6b7280; font-size: 12px; margin-bottom: 10px; }
+.mf-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.mf-meta > div { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 7px; padding: 7px 10px; }
+.mf-meta b { display: block; color: #9ca3af; font-size: 11px; font-weight: normal; margin-bottom: 2px; }
+.mf-meta span { color: #111827; font-size: 12px; line-height: 1.5; }
+.mf-stage { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; }
+.mf-stage svg { display: block; width: 100%; height: auto; }
+.mf-stage .box { fill: #fff; stroke: #d1d5db; }
+.mf-stage .box.focus { fill: #eff6ff; stroke: #93c5fd; }
+.mf-stage .pl { fill: #111827; font-size: 13px; font-weight: 600; }
+.mf-stage .pc { fill: #9ca3af; font-size: 11px; }
+.mf-stage .ll { fill: none; stroke: #cbd5e1; stroke-width: 1.2; stroke-dasharray: 5 6; }
+.mf-stage .ar { fill: none; stroke: #94a3b8; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mf-stage .ar.ret { stroke-dasharray: 6 5; }
+.mf-stage .ar.focus { stroke: #2563eb; stroke-width: 1.8; }
+.mf-stage .cap { fill: #fff; stroke: #e5e7eb; }
+.mf-stage .cap.focus { fill: #eff6ff; stroke: #93c5fd; }
+.mf-stage .ml { fill: #374151; font-size: 11.5px; }
+.mf-stage .ml.focus { fill: #1e40af; font-weight: 600; }
+.mf-stage .mp { fill: #6b7280; font-size: 11px; font-family: Consolas, Monaco, monospace; }
+.mf-chip { background: #fff; border: 1px solid #e5e7eb; border-radius: 7px; padding: 7px 10px; font-size: 12px; color: #4b5563; line-height: 1.7; margin-top: 8px; }
+.mf-chip b { color: #111827; }
+.mf-chip code { font-family: Consolas, Monaco, monospace; font-size: 11px; color: #1e40af; background: #eff6ff; padding: 0 4px; border-radius: 4px; }
+.mf-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+.mf-table th { text-align: left; background: #f9fafb; color: #6b7280; font-weight: 600; border-bottom: 1px solid #e5e7eb; padding: 7px 8px; white-space: nowrap; }
+.mf-table td { border-bottom: 1px solid #f3f4f6; padding: 7px 8px; vertical-align: top; color: #111827; }
+.mf-table td.mf-mono { font-family: Consolas, Monaco, monospace; font-size: 11px; color: #4b5563; white-space: pre-line; word-break: break-word; }
+@media (max-width: 760px) {
+  .mf-meta { grid-template-columns: 1fr 1fr; }
+  .mf-stage { display: none; }          /* 窄屏降级：由下方①–⑦明细表充当有序消息列表 */
+  .mf-table td.mf-mono { font-size: 11px; }
+}
 </style>
 </head>
 <body>
@@ -347,6 +388,17 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
     <div class="mm-modal-foot">
       <button class="btn" onclick="mmCloseModal()">取消</button>
       <button class="btn primary" onclick="mmSave()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- MCP 通信协议流程图（纯静态：Streamable HTTP / SSE 两套时序，逐行标注方法参数） -->
+<div class="mm-modal" id="mm-flow-modal">
+  <div class="mm-modal-box">
+    <h3><span id="mf-flow-title">MCP 通信协议调用流程</span><span class="x" onclick="mfCloseFlow()">×</span></h3>
+    <div class="mm-modal-body" id="mf-flow-body"></div>
+    <div class="mm-modal-foot">
+      <button class="btn" onclick="mfCloseFlow()">关闭</button>
     </div>
   </div>
 </div>
@@ -1126,6 +1178,7 @@ function mmRenderTable() {
     `<span title="${esc((m.toolsCache || []).join(', '))}">${m.toolCount || 0}</span>`,
     m.lastProbeAt ? esc(String(m.lastProbeAt).replace('T', ' ').slice(0, 19)) : '—',
     `<div class="acts">
+      <button class="btn sm" onclick="mfOpenFlow(${i})" title="按该行传输方式与地址展示通信协议流程图">ⓘ 流程图</button>
       <button class="btn sm" onclick="mmProbe(${i})">探测</button>
       <button class="btn sm" onclick="mmOpenEdit(${i})">编辑</button>
       <button class="btn sm" onclick="mmDelete(${i})">删除</button>
@@ -1225,6 +1278,299 @@ async function mmSave() {
     await mmLoadList();
   } catch (e) { showMsg('保存失败：' + e.message, false); }
 }
+
+/* ================== MCP 通信协议流程图（mf- 前缀，与 mm-/mi-/ag- 隔离） ==================
+ * 纯静态内容，不发请求：两套传输各一份时序数据，图上消息与下方明细表同源（序号一一对应）。
+ * 图上参数为精简写法：省略引号与具体值，? 为可选，{} 表示对象省略，... 表示内容略。
+ */
+const MF_MARK = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+const MF_FLOWS = {
+  streamable: {
+    tab: 'Streamable HTTP',
+    sub: '单一端点 /mcp；JSON-RPC 2.0，请求带递增 id，notification 无 id',
+    meta: [
+      ['端点形式', '单端点 /mcp（POST / GET / DELETE）'],
+      ['会话标识', '响应头 Mcp-Session-Id，后续请求回带'],
+      ['响应载体', '每次 POST 可直接回 JSON，也可回 SSE 流'],
+      ['协议版本', '2025-03-26 起，官方主推']
+    ],
+    serverCaption: '工具提供方 · /mcp',
+    messages: [
+      { dir: 'req', focus: true, method: 'POST /mcp · initialize',
+        params: '{protocolVersion, capabilities, clientInfo}',
+        detail: '{protocolVersion:"2025-03-26",\n capabilities:{elicitation?},\n clientInfo:{name:"agentscope-java", version}}' },
+      { dir: 'ret', method: '200 · Mcp-Session-Id',
+        params: 'Mcp-Session-Id · {protocolVersion, serverInfo}',
+        detail: '头 Mcp-Session-Id: xxx\n{protocolVersion, capabilities:{tools:{listChanged}}, serverInfo}' },
+      { dir: 'req', method: 'POST /mcp · notifications/initialized',
+        params: '(无参数，无 id)',
+        detail: '无参数、无 id，不需要响应' },
+      { dir: 'req', method: 'POST /mcp · tools/list',
+        params: '{cursor?}',
+        detail: '{cursor?: "分页游标"}' },
+      { dir: 'ret', kind: 'tools', method: '200 · tools[]',
+        params: '{tools: [{name, description, inputSchema}]}',
+        detail: '{tools:[{name, description, inputSchema, annotations}], nextCursor?}' },
+      { dir: 'req', method: 'POST /mcp · tools/call',
+        params: '{name, arguments: {...}}',
+        detail: '{name:"<工具名>", arguments:{...}, _meta?:{progressToken}}' },
+      { dir: 'ret', method: '200 / SSE · CallToolResult',
+        params: '{content: [{type, text}], isError}',
+        detail: '{content:[{type:"text", text}], isError:false, structuredContent?}' }
+    ],
+    extra: [
+      { no: '—', m: 'DELETE /mcp', d: '头 Mcp-Session-Id；204，会话销毁' }
+    ],
+    chips: [
+      '<b>① 握手</b>　<code>initialize</code> → 回 Mcp-Session-Id → <code>notifications/initialized</code> → <code>tools/list</code>；之后所有请求回带同一 Session-Id',
+      '<b>② 工具调用</b>　<code>tools/call</code> 与握手共用端点与会话；结果在同一次响应里返回（JSON 或 SSE 流，可带进度）',
+      '<b>工具数来源</b>　列表「工具数」列来自 <code>tools/list</code> 的结果，注册时缓存到该行的 toolCount / toolsCache；图里该行会标出实际个数',
+      '<b>③ 平台侧方法链</b>　<code>McpClientBuilder.create(name).streamableHttpTransport(url).timeout(15s).buildSync()</code> → <code>toolkit.registerMcpClient(w).block(20s)</code> → <code>w.listTools()</code> → <code>w.callTool(name, args)</code>',
+      '<b>注</b>　平台侧实际可见两次 <code>tools/list</code>（SDK 的 initialize 内部先拉一次，注册链路再拉一次），图里只画一次；单次请求超时 15s、初始化等待 20s'
+    ]
+  },
+  sse: {
+    tab: 'SSE',
+    sub: '双端点；POST 只回 202，参数与结果都靠同一条 SSE 流下发',
+    meta: [
+      ['端点形式', '双端点：GET /sse + POST /message?sessionId'],
+      ['会话标识', 'endpoint 事件给出的 sessionId'],
+      ['响应载体', 'POST 一律 202 空响应，结果只能从 SSE 推回'],
+      ['协议版本', '2024-11-05（向后兼容保留）']
+    ],
+    serverCaption: '工具提供方 · /sse',
+    messages: [
+      { dir: 'req', focus: true, method: 'GET /sse · 长连接',
+        params: 'header: Accept: text/event-stream',
+        detail: 'Accept: text/event-stream；连接保持不关闭' },
+      { dir: 'ret', method: 'event: endpoint · sessionId',
+        params: 'data: /message?sessionId=xxx',
+        detail: 'event: endpoint\ndata: /message?sessionId=xxx' },
+      { dir: 'req', method: 'POST /message?sessionId · initialize',
+        params: '{protocolVersion, capabilities, clientInfo}',
+        detail: '{protocolVersion:"2024-11-05",\n capabilities:{elicitation?},\n clientInfo:{name:"agentscope-java", version}}' },
+      { dir: 'ret', method: '202 Accepted',
+        params: '(空 body，仅表示已受理)',
+        detail: '202，无响应体；initialize 结果经 SSE 下发' },
+      { dir: 'ret', method: 'SSE · initialize 结果',
+        params: '{protocolVersion, serverInfo}',
+        detail: 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{protocolVersion, serverInfo}}' },
+      { dir: 'req', method: 'POST /message · notifications/initialized',
+        params: '(无参数，无 id；回 202)',
+        detail: '无参数、无 id；POST 回 202，无结果体' },
+      { dir: 'req', method: 'POST /message · tools/list',
+        params: '{cursor?}（POST 回 202，结果经 SSE）',
+        detail: '{cursor?: "分页游标"}；POST 只回 202，结果由 SSE 下发' },
+      { dir: 'ret', kind: 'tools', method: 'SSE · tools[] 结果',
+        params: '{tools: [{name, inputSchema}]}',
+        detail: 'event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{tools:[...]}}' },
+      { dir: 'req', method: 'POST /message · tools/call',
+        params: '{name, arguments: {...}}',
+        detail: '{name:"<工具名>", arguments:{...}}' },
+      { dir: 'ret', method: 'SSE · tools/call 结果',
+        params: '{content: [{type, text}], isError}',
+        detail: 'event: message\ndata: {"jsonrpc":"2.0","id":3,"result":{content:[...], isError:false}}' }
+    ],
+    extra: [
+      { no: '—', m: 'notifications/progress', d: 'SSE 推送：{progressToken, progress, total}' }
+    ],
+    chips: [
+      '<b>① 握手</b>　<code>GET /sse</code> 长连不关；首个 <code>event: endpoint</code> 告知发送地址，之后 initialize / initialized 全部 POST 到该地址',
+      '<b>② 工具调用</b>　POST 只回 202（不携结果），<code>tools/call</code> 的 result 与 progress 均由同一条 SSE 流下发；无 DELETE，断流即会话结束',
+      '<b>工具数来源</b>　<code>tools/list</code> 同样 POST 到 sessionId 地址、结果经 SSE 推回；列表「工具数」列即该结果缓存，图里会标出实际个数',
+      '<b>③ 平台侧方法链</b>　<code>McpClientBuilder.create(name).sseTransport(url).timeout(15s).buildSync()</code> → <code>registerMcpClient(w).block(20s)</code> → <code>w.listTools()</code> → <code>w.callTool(name, args)</code>',
+      '<b>注</b>　「自动」模式退回 SSE 时，端点 URL 由 <code>/mcp</code> 改写为 <code>/sse</code>；反代缓冲会延迟 endpoint 事件，是常见失败点'
+    ]
+  }
+};
+let mfCtxData = null;             // 当前行的端点上下文（打开弹框时按行计算）
+let mfTab = 'streamable';         // 当前 Tab（按该行 transport 自动选择，可手动切换）
+
+/** 取 URL 路径部分（容错：非法 URL 时剥离协议与主机） */
+function mfPathOf(u) {
+  try { return new URL(u, location.href).pathname || '/'; } catch (e) {
+    return String(u || '').replace(/^[a-zA-Z]+:\/\/[^/]+/, '') || '/';
+  }
+}
+
+/** 过长路径截断，避免胶囊撑破泳道 */
+function mfCut(s, max) {
+  const v = String(s || '');
+  return v.length <= max ? v : '…' + v.slice(-(max - 1));
+}
+
+/** 由 /mcp 推导 /sse（与 McpEndpointConnector.sseUrl 同一规则） */
+function mfSseUrl(url) {
+  return /\/sse\/?$/i.test(url) ? url : url.replace(/\/mcp\/?$/i, '') + '/sse';
+}
+
+/** 行上下文：端点、配置传输，以及 streamable / sse / 消息三个路径 */
+function mfCtxOf(row) {
+  const url = String(row.url || '').trim();
+  const cfg = row.transport || 'auto';
+  const ssePath = mfPathOf(mfSseUrl(url));
+  const dir = ssePath.replace(/[^/]*$/, '') || '/';
+  return {
+    name: String(row.name || ''),
+    url: url || '（未填写端点地址）',
+    cfg: cfg,
+    cfgLabel: '配置 ' + mmTransportLabel(cfg) + (row.probeTransport ? ' · 探测 ' + row.probeTransport : ''),
+    streamablePath: url ? mfCut(mfPathOf(url), 20) : '/mcp',
+    ssePath: url ? mfCut(ssePath, 22) : '/sse',
+    msgPath: url ? mfCut(dir + 'messages', 26) : '/messages',
+    toolCount: Number(row.toolCount || 0),
+    toolNames: (row.toolsCache || []).slice(0, 3)
+  };
+}
+
+/** 把流程模板里的规范路径（/mcp、/sse、/message）替换成该行真实路径 */
+function mfDyn(v, c) {
+  return String(v == null ? '' : v)
+    .split('/mcp').join(c.streamablePath)
+    .split('/sse').join(c.ssePath)
+    .split('/message').join(c.msgPath);
+}
+
+/** 按行上下文实例化流程：模板路径替换为真实路径，并追加端点与传输信息 */
+function mfFlowOf(key, c) {
+  const f = MF_FLOWS[key];
+  const d = v => mfDyn(v, c);
+  return {
+    tab: f.tab,
+    sub: d(f.sub),
+    meta: f.meta.map(x => [x[0], d(x[1])]).concat([['端点地址', c.url], ['传输配置', c.cfgLabel]]),
+    serverCaption: d(f.serverCaption),
+    messages: f.messages.map(m => {
+      const o = Object.assign({}, m, {
+        method: d(m.method), params: d(m.params), detail: d(m.detail)
+      });
+      // tools[] 行补上该行缓存的工具数/工具名，说明「几个工具」从哪来
+      if (m.kind === 'tools') {
+        o.params = d(m.params) + ' → ' + c.toolCount + ' 个';
+        o.detail = d(m.detail) + (c.toolCount
+          ? '\n当前缓存 ' + c.toolCount + ' 个：' + c.toolNames.join(', ')
+            + (c.toolCount > c.toolNames.length ? ' …' : '')
+          : '\n当前缓存 0 个（未探测或探测失败）');
+      }
+      return o;
+    }),
+    extra: (f.extra || []).map(e => Object.assign({}, e, { m: d(e.m), d: d(e.d) })),
+    chips: f.chips.map(d)
+  };
+}
+
+/** 胶囊宽度估算：汉字 12.5px、其余 6.8px，另加 24px 内边距 */
+function mfCapW(t) {
+  let w = 0;
+  for (const ch of t) w += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 12.5 : 6.8;
+  return Math.min(400, Math.max(96, Math.round(w + 24)));
+}
+
+/** 时序图 SVG：两条泳道，消息行 y = 132 + index*50（胶囊 24 高 + 参数行 12） */
+function mfSvgHtml(key, f) {
+  const firstY = 132, step = 50, cx = 360;
+  const n = f.messages.length;
+  const lastY = firstY + (n - 1) * step;
+  const height = lastY + 50;
+  const arrow = 'mfArr-' + key, arrowF = 'mfArrF-' + key;
+  const rows = f.messages.map((m, i) => {
+    const y = firstY + i * step;
+    const isReq = m.dir === 'req';
+    const d = isReq ? `M152 ${y} H562` : `M568 ${y} H158`;
+    const w = mfCapW(m.method);
+    const cls = m.focus ? ' focus' : '';
+    return `<path class="ar${isReq ? '' : ' ret'}${cls}" d="${d}" marker-end="url(#${m.focus ? arrowF : arrow})"/>`
+      + `<rect class="cap${cls}" x="${cx - w / 2}" y="${y - 12}" width="${w}" height="24" rx="8"/>`
+      + `<text class="ml${cls}" x="${cx}" y="${y + 4}" text-anchor="middle">${esc(m.method)}</text>`
+      + `<text class="mp" x="${cx}" y="${y + 23}" text-anchor="middle">${esc(m.params)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 720 ${height}" role="img" aria-label="${esc(f.tab)} 下的 MCP 握手与工具调用时序">
+    <defs>
+      <marker id="${arrow}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="#94a3b8"/></marker>
+      <marker id="${arrowF}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="#2563eb"/></marker>
+    </defs>
+    <rect class="box" x="32" y="20" width="220" height="54" rx="8"/>
+    <text class="pl" x="142" y="43" text-anchor="middle">平台客户端</text>
+    <text class="pc" x="142" y="62" text-anchor="middle">McpSyncClientWrapper</text>
+    <rect class="box focus" x="468" y="20" width="220" height="54" rx="8"/>
+    <text class="pl" x="578" y="43" text-anchor="middle">远端 MCP Server</text>
+    <text class="pc" x="578" y="62" text-anchor="middle">${esc(f.serverCaption)}</text>
+    <path class="ll" d="M142 80 V${lastY + 24}"/>
+    <path class="ll" d="M578 80 V${lastY + 24}"/>
+    ${rows}
+  </svg>`;
+}
+
+/** 明细表：与图上消息同源，序号一致；extra 为图上省略但需说明的调用 */
+function mfTableHtml(f) {
+  const rows = f.messages.map((m, i) =>
+    `<tr><td>${MF_MARK[i]}</td><td>${esc((m.dir === 'req' ? '→ ' : '← ') + m.method)}</td>`
+    + `<td class="mf-mono">${esc(m.detail || m.params)}</td></tr>`).join('');
+  const extra = (f.extra || []).map(e =>
+    `<tr><td>${e.no}</td><td>${esc(e.m)}</td><td class="mf-mono">${esc(e.d)}</td></tr>`).join('');
+  return `<table class="mf-table"><tr><th>#</th><th>方法</th><th>参数 / 结果</th></tr>${rows}${extra}</table>`;
+}
+
+function mfPanelHtml(key, c) {
+  const f = mfFlowOf(key, c);
+  return `<div class="mf-panel" data-tab="${key}">
+    <div class="mf-sub">${esc(f.sub)}</div>
+    <div class="mf-meta">${f.meta.map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>
+    <div class="mf-stage">${mfSvgHtml(key, f)}</div>
+    ${f.chips.map(x => `<div class="mf-chip">${x}</div>`).join('')}
+    ${mfTableHtml(f)}
+  </div>`;
+}
+
+/** 按当前行上下文重建两个面板，并切到 mfTab */
+function mfRenderFlow() {
+  const c = mfCtxData;
+  $('mf-flow-title').textContent = 'MCP 通信协议调用流程 · ' + (c.name || '未命名端点');
+  const tabs = Object.keys(MF_FLOWS).map(k =>
+    `<button class="mf-tab" data-tab="${k}" onclick="mfSwitchFlow('${k}')">${esc(MF_FLOWS[k].tab)}</button>`).join('');
+  const tip = c.cfg === 'auto'
+    ? `<b>自动模式</b>　该端点未指定传输方式：先试 Streamable HTTP，失败后按 <code>${esc(mfSseUrl(c.url))}</code> 重试一次（/mcp → /sse）；单次请求超时 15s，初始化等待 20s`
+    : `<b>传输配置</b>　该端点固定使用 <code>${c.cfg === 'sse' ? 'SSE' : 'Streamable HTTP'}</code>；另一 Tab 仅作对照，实际不会走`;
+  $('mf-flow-body').innerHTML =
+    `<div class="mf-chip" style="margin:0 0 12px">${tip}</div>`
+    + `<div class="mf-tabs">${tabs}</div>`
+    + Object.keys(MF_FLOWS).map(k => mfPanelHtml(k, c)).join('');
+  mfApplyTab();
+}
+
+function mfApplyTab() {
+  document.querySelectorAll('#mf-flow-body .mf-tab').forEach(el =>
+    el.classList.toggle('active', el.dataset.tab === mfTab));
+  document.querySelectorAll('#mf-flow-body .mf-panel').forEach(el =>
+    el.classList.toggle('active', el.dataset.tab === mfTab));
+}
+
+/** 行入口：按该行 transport 选 Tab（sse → SSE，其余 → Streamable HTTP） */
+function mfOpenFlow(i) {
+  const row = mmRows[i];
+  if (!row) return;
+  mfCtxData = mfCtxOf(row);
+  mfTab = row.transport === 'sse' ? 'sse' : 'streamable';
+  mfRenderFlow();
+  $('mm-flow-modal').classList.add('open');
+}
+
+function mfSwitchFlow(tab) {
+  mfTab = tab;
+  mfApplyTab();
+}
+
+function mfCloseFlow() { $('mm-flow-modal').classList.remove('open'); }
+
+/* 遮罩点击与 ESC 关闭（只作用于本弹框，不影响 mm-/mi- 弹框） */
+(function mfBind() {
+  const modal = $('mm-flow-modal');
+  if (!modal) return;
+  modal.addEventListener('click', e => { if (e.target === modal) mfCloseFlow(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modal.classList.contains('open')) mfCloseFlow();
+  });
+})();
 </script>
 </body>
 </html>
