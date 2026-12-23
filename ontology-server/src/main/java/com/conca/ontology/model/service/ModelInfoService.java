@@ -67,7 +67,7 @@ public class ModelInfoService {
     // ---------------- 查询 ----------------
 
     /** 分页 + 条件查询（model/organization 模糊忽略大小写——表 collation 为 utf8mb4_bin，LIKE 须双侧 LOWER；
-     *  布尔仅 true/false 参与过滤；默认按 model 升序） */
+     *  布尔仅 true/false 参与过滤；默认按发布日期倒序（空值排末），同日期按 model 升序保证翻页稳定） */
     public PageView page(int page, int pageSize, String model, String organization,
             String confidence, Boolean foundationModel, Boolean frontierModel, Boolean openWeights) {
         int p = Math.max(1, page);
@@ -91,7 +91,7 @@ public class ModelInfoService {
         if (openWeights != null) {
             w.eq(ModelInfoEntity::getOpenModelWeights, openWeights);
         }
-        w.orderByAsc(ModelInfoEntity::getModel);
+        w.orderByDesc(ModelInfoEntity::getPublicationDate).orderByAsc(ModelInfoEntity::getModel);
         Page<ModelInfoEntity> r = mapper.selectPage(Page.of(p, size), w);
         return new PageView(r.getRecords(), r.getTotal(), (int) r.getCurrent(), (int) r.getSize());
     }

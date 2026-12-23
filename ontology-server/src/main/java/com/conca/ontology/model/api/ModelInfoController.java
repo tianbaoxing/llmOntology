@@ -47,7 +47,8 @@ public class ModelInfoController {
 
     @Operation(summary = "分页列表", description = "page 从 1 起（默认 1），pageSize 默认 10、上限 100，越界自动收敛；"
             + "model/organization 模糊匹配（忽略大小写）；confidence 枚举精确匹配；"
-            + "foundationModel/frontierModel/openWeights 传 true/false 参与过滤，不传不过滤；默认按 model 升序")
+            + "foundationModel/frontierModel/openWeights 传 true/false 参与过滤，不传不过滤；"
+            + "默认按发布日期（publicationDate）倒序，空值排末，同日期按 model 升序")
     @GetMapping("/page")
     public ApiResponse<ModelInfoService.PageView> page(
             @RequestParam(defaultValue = "1") int page,
