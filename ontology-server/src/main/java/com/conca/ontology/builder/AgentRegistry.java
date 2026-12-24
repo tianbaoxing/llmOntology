@@ -31,6 +31,7 @@ import com.conca.ontology.agent.tool.GetLocationTool;
 import com.conca.ontology.agent.tool.HttpRequestOntologyQueryTool;
 import com.conca.ontology.agent.tool.SystemResourceTool;
 import com.conca.ontology.agent.service.GeoLocationService;
+import com.conca.ontology.agent.service.ToolOriginRegistry;
 import com.conca.ontology.builder.service.AgentBuilderService;
 import com.conca.ontology.builder.service.AgentWorkspaceService;
 import com.conca.ontology.builder.store.AgentDefinitionStore;
@@ -98,6 +99,7 @@ public class AgentRegistry {
     private final javax.sql.DataSource dataSource;
     private final RolePermissionService rolePermissionService;
     private final GeoLocationService geoLocationService;
+    private final ToolOriginRegistry toolOriginRegistry;
     private final String dataRootCfg;
 
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
@@ -113,6 +115,7 @@ public class AgentRegistry {
             javax.sql.DataSource dataSource,
             RolePermissionService rolePermissionService,
             GeoLocationService geoLocationService,
+            ToolOriginRegistry toolOriginRegistry,
             @Value("${app.agent.data-root:data}") String dataRootCfg,
             @Value("${app.agents.idle-minutes:30}") int idleMinutes) {
         this.store = store;
@@ -124,6 +127,7 @@ public class AgentRegistry {
         this.dataSource = dataSource;
         this.rolePermissionService = rolePermissionService;
         this.geoLocationService = geoLocationService;
+        this.toolOriginRegistry = toolOriginRegistry;
         this.dataRootCfg = dataRootCfg;
         this.idleMillis = Math.max(1, idleMinutes) * 60_000L;
         this.sweeper = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -211,6 +215,11 @@ public class AgentRegistry {
     private AgentBootstrapper.BuiltAgent build(String agentId) {
         AgentDefinition def = store.require(agentId);
         String apiKey = requireEnvApiKey();
+        // 工具归属登记：数据化 HTTP 工具（主装配路径不含）与本路径独有的 agent_builder
+        def.httpTools().forEach(t -> toolOriginRegistry.recordCustom(List.of(t.name())));
+        if (def.tools().contains("agent-builder")) {
+            toolOriginRegistry.recordCustom(List.of("agent_builder"));
+        }
         try {
             Path workspace = workspaceService.workspaceOf(agentId);
             // 防线一/二共用的数据根（构造时校验工作区在数据根内，fail-fast）

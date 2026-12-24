@@ -112,6 +112,7 @@ public class AgentChatService {
     private final RolePermissionService rolePermissionService;
     private final UserService userService;
     private final AgentRegistry agentRegistry;
+    private final ToolOriginRegistry toolOriginRegistry;
     private final ModelAgentRegistry modelAgentRegistry;
     private final ModelSlugService modelSlugService;
     /** 主智能体默认模型 slug（app.agent.model）：请求 model 与其相同 = 不切换 */
@@ -121,6 +122,7 @@ public class AgentChatService {
             ContentSecurityService contentSecurityService, RewriteConfigService rewriteConfigService,
             RolePermissionService rolePermissionService, UserService userService,
             AgentRegistry agentRegistry, ModelAgentRegistry modelAgentRegistry,
+            ToolOriginRegistry toolOriginRegistry,
             ModelSlugService modelSlugService,
             @Value("${app.agent.model:}") String defaultModel) {
         this.agentProvider = agentProvider;
@@ -129,6 +131,7 @@ public class AgentChatService {
         this.rolePermissionService = rolePermissionService;
         this.userService = userService;
         this.agentRegistry = agentRegistry;
+        this.toolOriginRegistry = toolOriginRegistry;
         this.modelAgentRegistry = modelAgentRegistry;
         this.modelSlugService = modelSlugService;
         this.defaultModel = defaultModel == null ? "" : defaultModel.strip();
@@ -225,13 +228,13 @@ public class AgentChatService {
                 continue;
             }
             String desc = tool.getDescription();
-            String type = "";
-            if (tool instanceof ToolBase toolBase) {
-                if (toolBase.isMcp()) {
-                    type = "mcp";
-                } else {
-                    type = isFrameworkTool(tool) ? "内置工具" : "自定义工具";
-                }
+            // 归属以装配方的登记为准：MCP 走框架 isMcp 标志，登记过的名字为自定义工具，
+            // 其余一律视为框架内置工具（框架新增工具无需维护、也不会漏判）
+            String type;
+            if (tool instanceof ToolBase toolBase && toolBase.isMcp()) {
+                type = "mcp";
+            } else {
+                type = toolOriginRegistry.isCustom(name) ? "自定义工具" : "内置工具";
             }
 
             tools.add(Map.of(
@@ -240,22 +243,6 @@ public class AgentChatService {
                     "type",type));
         }
         return tools;
-    }
-
-    /** 被包装的工具对象是否来自框架自身包（io.agentscope.*） */
-    private static boolean isFrameworkTool(AgentTool tool) {
-        try {
-            java.lang.reflect.Method m = tool.getClass().getDeclaredMethod("getToolObject");
-            m.setAccessible(true); // 包私有方法，跨包反射必须显式开放
-            Object target = m.invoke(tool);
-            return target == null || target.getClass().getName().startsWith("io.agentscope.");
-        } catch (NoSuchMethodException e) {
-            // 非 ReflectiveFunctionTool 包装（直接继承 ToolBase 的类），按自身类名判断
-            return tool.getClass().getName().startsWith("io.agentscope.");
-        } catch (Exception e) {
-            // 反射失败时保守视为框架工具，避免误标自定义
-            return true;
-        }
     }
 
     /**

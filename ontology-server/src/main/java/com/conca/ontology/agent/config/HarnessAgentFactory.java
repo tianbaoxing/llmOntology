@@ -16,6 +16,7 @@ import com.conca.ontology.agent.middleware.ContentSecurityMiddleware;
 import com.conca.ontology.agent.middleware.PathBoundaryMiddleware;
 import com.conca.ontology.agent.middleware.RolePermissionMiddleware;
 import com.conca.ontology.agent.service.GeoLocationService;
+import com.conca.ontology.agent.service.ToolOriginRegistry;
 import com.conca.ontology.agent.tool.ChartPluginTool;
 import com.conca.ontology.agent.tool.CurrentTimeTool;
 import com.conca.ontology.agent.tool.GetLocationTool;
@@ -75,6 +76,7 @@ public class HarnessAgentFactory {
     private final GeoLocationService geoLocationService;
     private final ContentSecurityService contentSecurityService;
     private final RolePermissionService rolePermissionService;
+    private final ToolOriginRegistry toolOriginRegistry;
     /**
      * McpInfoService 经 ObjectProvider 延迟解析：其构造链已注入 ModelAgentRegistry →
      * 本工厂，直接构造注入会形成循环依赖（Spring Boot 2.6+ 默认禁止）；
@@ -96,7 +98,8 @@ public class HarnessAgentFactory {
             DisjointRuleService disjointRuleService,
             GeoLocationService geoLocationService,
             ContentSecurityService contentSecurityService,
-            RolePermissionService rolePermissionService) {
+            RolePermissionService rolePermissionService,
+            ToolOriginRegistry toolOriginRegistry) {
         this.title = title;
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
@@ -111,6 +114,7 @@ public class HarnessAgentFactory {
         this.geoLocationService = geoLocationService;
         this.contentSecurityService = contentSecurityService;
         this.rolePermissionService = rolePermissionService;
+        this.toolOriginRegistry = toolOriginRegistry;
     }
 
     /** API key 是否已配置（未配置时主智能体单例注册为 NullBean，问答接口返回明确错误） */
@@ -169,6 +173,8 @@ public class HarnessAgentFactory {
         // 系统资源工具：JVM 堆/内存池/GC/CPU/线程实时快照 + 手动触发 GC
         toolkit.registerTool(new SystemResourceTool());
         log.info("AgentScope Toolkit 已注册（model={}）：{}", modelName, toolkit.getToolNames());
+        // 归属快照：此刻 Toolkit 仅含本项目注册的工具（MCP 与 harness 内置工具要到 build() 才合入）
+        toolOriginRegistry.recordCustom(toolkit.getToolNames());
 
         // MCP 外接工具（注册表驱动）：mcp_info 表 enabled 行，Toolkit 原生 registerMcpClient
         // 注册（工具 isMcp=true，追踪/Studio 自动识别 tool_source=mcp）；
