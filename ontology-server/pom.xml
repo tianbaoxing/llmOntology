@@ -86,6 +86,26 @@
             <artifactId>agentscope-extensions-mysql</artifactId>
             <version>${agentscope.version}</version>
         </dependency>
+        <!-- A2A 远端智能体发现（/agents 页「A2A 智能体」Tab）：取卡用 WellKnownAgentCardResolver 与 AgentCard，
+             传递引入 a2a-java-sdk-client 0.3.3.Final；本模块只做发现与展示，不调用远端 -->
+        <dependency>
+            <groupId>io.agentscope</groupId>
+            <artifactId>agentscope-extensions-a2a-client</artifactId>
+            <version>${agentscope.version}</version>
+        </dependency>
+        <!-- Nacos 来源（app.a2a.discovery.provider=nacos）：列服务 + 读注册中心卡片，
+             与 agentdemo 同版；其余来源不使用本依赖 -->
+        <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <version>3.2.1-2026.03.30</version>
+        </dependency>
+        <!-- A2A 调用方凭证：用本地私钥签发 RS256 JWT（jose4j 单包无传递依赖）；验签在被调用方完成 -->
+        <dependency>
+            <groupId>org.bitbucket.b_c</groupId>
+            <artifactId>jose4j</artifactId>
+            <version>0.9.2</version>
+        </dependency>
         <!-- GeoLite2 本地 IP 定位（get_location 工具后端）：客户端 IP → 城市级位置，
              mmdb 本地查询零外呼；GeoLite2 数据库为 CC BY 4.0（署名义务见 README） -->
         <dependency>
