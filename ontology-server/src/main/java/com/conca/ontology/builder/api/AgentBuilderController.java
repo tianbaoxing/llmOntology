@@ -32,11 +32,10 @@ import com.conca.ontology.user.web.SessionUser;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * 智能体搭建管理入口（/api/agents，仅 ADMIN；for-chat 登录即可）：
+ * 智能体搭建管理入口（/api/agents，仅 ADMIN）：
  * GET    /api/agents                    → 管理列表（含实例存活状态）
  * POST   /api/agents                    → 创建（9 槽位表单）
  * GET    /api/agents/options            → 向导选项面（平台技能清单 + 内置工具白名单）
- * GET    /api/agents/for-chat           → chat 页可选清单（登录即可，仅 active）
  * GET    /api/agents/{id}               → 详情（不含密钥）
  * PUT    /api/agents/{id}               → 编辑（version+1 驱使注册表重建）
  * DELETE /api/agents/{id}               → 删除（驱逐实例 → 清定义/工作区）
@@ -70,13 +69,6 @@ public class AgentBuilderController {
     public ApiResponse<Map<String, Object>> options(HttpSession session) {
         requireAdmin(session);
         return ApiResponse.ok(builderService.options());
-    }
-
-    /** chat 页可选智能体清单（登录即可；仅上架 active，含开场白） */
-    @GetMapping("/for-chat")
-    public ApiResponse<List<Map<String, Object>>> forChat(HttpSession session) {
-        requireLogin(session);
-        return ApiResponse.ok(builderService.listForChat());
     }
 
     /** 创建（id 服务端生成，与目录/agent 名绑定后不可变） */
@@ -171,13 +163,6 @@ public class AgentBuilderController {
                 .contentType(type)
                 .contentLength(size)
                 .body(body);
-    }
-
-    /** 拦截器已保证登录；此处兜底防御性校验 */
-    private static void requireLogin(HttpSession session) {
-        if (SessionUser.of(session) == null) {
-            throw new ApiException(401, "未登录或会话已过期");
-        }
     }
 
     private static void requireAdmin(HttpSession session) {

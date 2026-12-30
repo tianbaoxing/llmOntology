@@ -141,24 +141,6 @@ public class AgentBuilderService {
         return result;
     }
 
-    /** chat 页可选智能体清单（全部登录用户；仅上架 active 状态，test 状态走搭建页试运行） */
-    public List<Map<String, Object>> listForChat() {
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (AgentDefinition def : store.list()) {
-            if (!AgentDefinition.STATUS_ACTIVE.equals(def.status())) {
-                continue;
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", def.id());
-            m.put("name", def.name());
-            m.put("description", def.description());
-            m.put("greeting", def.greeting());
-            m.put("status", def.status());
-            result.add(m);
-        }
-        return result;
-    }
-
     /** 详情（定义不含密钥；密钥统一经环境变量注入） */
     public Map<String, Object> detail(String id) {
         return detail(store.require(id));

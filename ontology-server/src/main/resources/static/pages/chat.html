@@ -179,9 +179,6 @@ textarea:focus { outline: none; border-color: #2563eb; }
 .ps-tag .x { font-weight: 700; }
 .pf-preview { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow-y: auto; color: #374151; }
 .ps-tip { font-size: 12px; color: #9ca3af; margin-top: 6px; }
-/* 自建智能体开场白气泡徽标 */
-.greet-tag { display: inline-block; margin-bottom: 6px; padding: 1px 10px; border-radius: 10px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 11px; }
-.agent-sel { font-size: 12px; border: 1px solid #d1d5db; border-radius: 6px; padding: 3px 8px; color: #374151; max-width: 220px; background: #fff; }
 /* ---------- 底部模型切换（hint 中模型名可点击，唤起选择弹框；仅本端生效） ---------- */
 .hint .model-switch { color: #2563eb; cursor: pointer; }
 .hint .model-switch:hover { text-decoration: underline; }
@@ -235,7 +232,6 @@ table.mm-tbl { border-collapse: collapse; width: 100%; font-size: 13px; }
     </div>
     <div class="input-area">
       <div class="tools-bar">
-        <select class="agent-sel" id="agent-sel" title="选择问答智能体（自建智能体来自「智能体搭建」页上架的实例）" style="display:none"></select>
         <div class="skills-row" id="skills-row"></div>
       </div>
       <div class="input-row">
@@ -616,12 +612,12 @@ function retroEvalBtns() {
 }
 
 // ---------- 技能快捷插入 ----------
-// 技能清单来自所选智能体已装配的技能仓库（/api/agent/skills?agentId=），
+// 技能清单来自平台主智能体已装配的技能仓库（/api/agent/skills），
 // 悬停 chip 显示 description，点击在光标处插入 /技能名
 
-/** 拉取当前智能体的技能清单并重渲染；转换/删除 skill 或切换智能体后调用，保证输入区 chip 与实际一致 */
+/** 拉取技能清单并重渲染；转换/删除 skill 后调用，保证输入区 chip 与实际一致 */
 function loadSkills() {
-  fetch('/api/agent/skills' + agentQuery()).then(r => r.json()).then(j => {
+  fetch('/api/agent/skills').then(r => r.json()).then(j => {
     if (j && j.code === 0) renderSkills(j.data && j.data.skills);
   }).catch(() => { /* 拉取失败时整行隐藏，不影响聊天 */ });
 }
@@ -661,12 +657,12 @@ function insertSkill(name) {
 }
 
 // ---------- 子 Agent 数量（并入技能行） ----------
-// 数量来自所选智能体 SubagentManager 注册表（/api/agent/subagents?agentId=），纯展示不实例化；
+// 数量来自平台主智能体 SubagentManager 注册表（/api/agent/subagents），纯展示不实例化；
 // 仅当存在子 agent 时渲染（>0），避免出现「子Agent 0」噪音
 
-/** 拉取当前智能体的子 Agent 清单并重渲染 chip（切换智能体后调用） */
+/** 拉取子 Agent 清单并重渲染 chip */
 function loadSubagents() {
-  fetch('/api/agent/subagents' + agentQuery()).then(r => r.json()).then(j => {
+  fetch('/api/agent/subagents').then(r => r.json()).then(j => {
     if (j && j.code === 0) renderSubagents(j.data && j.data.subagents);
   }).catch(() => { /* 拉取失败不显示，不影响聊天 */ });
 }
@@ -674,7 +670,7 @@ function loadSubagents() {
 function renderSubagents(subagents) {
   const row = $('skills-row');
   if (!row) return;
-  row.querySelectorAll('.skill-chip.sub-chip').forEach(n => n.remove()); // 先清旧 chip（切换智能体重渲染）
+  row.querySelectorAll('.skill-chip.sub-chip').forEach(n => n.remove()); // 先清旧 chip（重渲染前清空）
   if (!Array.isArray(subagents) || !subagents.length) {
     if (!row.querySelector('.skill-chip')) row.classList.remove('show'); // 技能也为空时整行隐藏
     return;
@@ -690,7 +686,7 @@ function renderSubagents(subagents) {
   if (!row.classList.contains('show')) row.classList.add('show');
 }
 
-/** 重拉当前智能体的技能/工具/子 Agent 三清单（初始化与切换智能体时调用，与选择器对应） */
+/** 重拉技能/工具/子 Agent 三清单（页面初始化时调用） */
 function refreshCapabilities() {
   loadSkills();
   loadTools();
@@ -698,13 +694,13 @@ function refreshCapabilities() {
 }
 
 // ---------- 工具清单拉取 ----------
-// 数据来自所选智能体 Toolkit 实时存活集（GET /api/agent/tools?agentId=），缓存到 toolCache，
+// 数据来自平台主智能体 Toolkit 实时存活集（GET /api/agent/tools），缓存到 toolCache，
 // 供输入框 "/" 快捷菜单过滤使用
 let toolCache = [];
 
-/** 拉取当前智能体的工具清单并刷新缓存（切换智能体后调用，"/" 菜单随之更新） */
+/** 拉取工具清单并刷新缓存（"/" 菜单随之更新） */
 function loadTools() {
-  fetch('/api/agent/tools' + agentQuery()).then(r => r.json()).then(j => {
+  fetch('/api/agent/tools').then(r => r.json()).then(j => {
     if (j && j.code === 0 && j.data && j.data.agentAvailable) {
       toolCache = j.data.tools || [];
     }
@@ -1136,57 +1132,6 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-// ---------- 多智能体（自建智能体来自「智能体搭建」页上架的实例） ----------
-const AGENT_KEY = 'agent-chat-agent'; // localStorage：当前选中的自建智能体 id（空 = 平台主智能体）
-let chatAgents = [];                  // /api/agents/for-chat 返回的上架智能体
-
-function currentAgentId() {
-  return localStorage.getItem(AGENT_KEY) || '';
-}
-
-/** 会话系列接口的 agentId 查询参数（主智能体时为空串） */
-function agentQuery() {
-  const id = currentAgentId();
-  return id ? ('?agentId=' + encodeURIComponent(id)) : '';
-}
-
-/** 拉取上架智能体并填充选择器；无上架项时保持隐藏，localStorage 里的失效选择同时清除 */
-async function loadChatAgents() {
-  try {
-    const res = await fetch('/api/agents/for-chat');
-    const j = await res.json();
-    chatAgents = (res.ok && j && j.code === 0 && j.data) || [];
-  } catch (e) {
-    chatAgents = [];
-  }
-  const sel = $('agent-sel');
-  if (!sel) return;
-  if (!chatAgents.length) {
-    localStorage.removeItem(AGENT_KEY);
-    renderHint(); // 智能体选择器不出现（纯主智能体），hint 按主智能体模型渲染
-    return;
-  }
-  sel.innerHTML = '<option value="">平台智能体</option>' +
-      chatAgents.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
-  const saved = currentAgentId();
-  if (saved && chatAgents.some(a => a.id === saved)) sel.value = saved;
-  else { sel.value = ''; localStorage.removeItem(AGENT_KEY); }
-  sel.style.display = '';
-  sel.addEventListener('change', onAgentSwitch);
-  renderHint(); // 恢复的自建智能体选择决定 hint 是否展示模型切换入口
-}
-
-/** 切换智能体：持久化选择并开新会话 + 重拉该智能体的会话列表与三清单（技能/工具/子 Agent 与所选智能体对应） */
-function onAgentSwitch() {
-  const sel = $('agent-sel');
-  if (sel.value) localStorage.setItem(AGENT_KEY, sel.value);
-  else localStorage.removeItem(AGENT_KEY);
-  startNewSession();
-  loadSessions(); // startNewSession 仅重渲染内存旧数据，必须重拉列表（否则侧边栏残留上一智能体的会话）
-  refreshCapabilities(); // 三清单同样按智能体隔离，切换后重拉
-  renderHint(); // 模型切换仅对主智能体生效：切自建智能体后 hint 回退为通用声明
-}
-
 // ---------- 底部模型切换（数据源 model_info，/api/agent/models 返回展示名推导的 OpenRouter slug） ----------
 const CHAT_MODEL_KEY = 'agent-chat-model'; // localStorage：当前切换的模型 slug（空 = 默认模型）
 const MM_PAGE_SIZE = 20;
@@ -1196,11 +1141,11 @@ function selectedChatModel() {
   return localStorage.getItem(CHAT_MODEL_KEY) || '';
 }
 
-/** hint 文案：主智能体显示「服务商标识 · 模型 slug」（模型名可点击切换）；自建智能体不感知模型，显示通用声明 */
+/** hint 文案：显示「服务商标识 · 模型 slug」（模型名可点击切换） */
 function renderHint() {
   const hint = $('ai-hint');
   if (!hint) return;
-  const m = currentAgentId() ? '' : (selectedChatModel() || defaultChatModel);
+  const m = selectedChatModel() || defaultChatModel;
   if (!m) {
     hint.textContent = '内容由 AI 生成，仅供参考';
     return;
@@ -1321,20 +1266,6 @@ $('mm-reset').addEventListener('click', () => {
 });
 ['mm-q-model', 'mm-q-org'].forEach(id => $(id).addEventListener('input', mmQuery));
 ['mm-q-conf', 'mm-q-found', 'mm-q-front', 'mm-q-open'].forEach(id => $(id).addEventListener('change', mmQuery));
-
-/** 渲染开场白为首条气泡（纯前端展示：不入消息历史、不占 msgIndex，与后端设计一致）；无开场白返回 false */
-function showGreeting(agentId) {
-  const g = chatAgents.find(a => a.id === agentId);
-  if (!g || !g.greeting) return false;
-  const el = addNode('<div class="msg-agent"><div class="answer"></div></div>');
-  const tag = document.createElement('span');
-  tag.className = 'greet-tag';
-  tag.title = '开场白（不占用会话历史）';
-  tag.textContent = '开场白';
-  el.insertBefore(tag, el.firstChild);
-  el.querySelector('.answer').textContent = g.greeting;
-  return true;
-}
 
 function scrollBottom() {
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -1720,9 +1651,9 @@ async function send() {
   aborter = new AbortController();
 
   try {
-    const payload = { message: text, agentId: currentAgentId() || null };
-    // 模型切换仅主智能体生效：所选 slug 随请求携带，服务端校验并装配对应模型级实例
-    if (!currentAgentId() && selectedChatModel()) payload.model = selectedChatModel();
+    const payload = { message: text };
+    // 模型切换：所选 slug 随请求携带，服务端校验并装配对应模型级实例
+    if (selectedChatModel()) payload.model = selectedChatModel();
     const res = await fetch('/api/agent/sessions/' + encodeURIComponent(sessionId) + '/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1795,7 +1726,7 @@ let lastClick = { id: null, ts: 0 };
 
 async function loadSessions() {
   try {
-    const res = await fetch('/api/agent/sessions' + agentQuery());
+    const res = await fetch('/api/agent/sessions');
     if (res.status === 401) { location.href = '/login'; return; }
     const j = await res.json();
     sessions = (j && j.data && j.data.sessions) || [];
@@ -1900,7 +1831,7 @@ function beginRename(titleEl, s) {
 /** 保存重命名：PUT title；成功更新本地缓存后重渲染（当前会话头部随 updateChatHead 联动），失败弹错恢复 */
 async function saveRename(s, title) {
   try {
-    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(s.sessionId) + '/title' + agentQuery(), {
+    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(s.sessionId) + '/title', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title })
@@ -1924,12 +1855,12 @@ function updateChatHead() {
   el.title = el.textContent;
 }
 
-/** 开启新会话：换新 id、清空消息区（自建智能体有开场白时渲染为首条气泡）、刷新列表（新会话按钮/智能体切换/恢复横幅共用） */
+/** 开启新会话：换新 id、清空消息区、刷新列表（新会话按钮/恢复横幅共用） */
 function startNewSession() {
   if (streaming && aborter) aborter.abort();
   disposeAllCharts();
   newSessionId();
-  if (!showGreeting(currentAgentId())) messagesEl.innerHTML = emptyTipHtml('已开启新会话');
+  messagesEl.innerHTML = emptyTipHtml('已开启新会话');
   renderSessions();
   inputEl.focus();
 }
@@ -2002,13 +1933,13 @@ async function loadMessages() {
   msgSeq = 0; // 与 /messages 数组下标重新对齐（user/assistant 渲染顺序计数）
   let msgs = null;
   try {
-    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(sessionId) + '/messages' + agentQuery());
+    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(sessionId) + '/messages');
     if (res.status === 401) { location.href = '/login'; return; }
     const j = await res.json();
     if (res.ok && j.code === 0) msgs = j.data && j.data.messages;
   } catch (e) { /* 网络异常按无记录处理 */ }
   if (!msgs || !msgs.length) {
-    if (!showGreeting(currentAgentId())) messagesEl.innerHTML = emptyTipHtml('当前会话暂无记录');
+    messagesEl.innerHTML = emptyTipHtml('当前会话暂无记录');
     return;
   }
   sessionTotals = { in: 0, out: 0, lastUi: null };
@@ -2109,7 +2040,7 @@ async function deleteSession(id) {
   if (!confirm('删除该会话？聊天记录与 AI 记忆将一并清除，不可恢复。')) return;
   let j = null;
   try {
-    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(id) + agentQuery(), { method: 'DELETE' });
+    const res = await fetch('/api/agent/sessions/' + encodeURIComponent(id), { method: 'DELETE' });
     j = await res.json();
     if (!res.ok || j.code !== 0) throw new Error(j.msg || 'HTTP ' + res.status);
   } catch (e) {
@@ -2119,7 +2050,7 @@ async function deleteSession(id) {
   if (id === sessionId) {
     newSessionId();
     disposeAllCharts();
-    if (!showGreeting(currentAgentId())) messagesEl.innerHTML = emptyTipHtml('已开启新会话');
+    messagesEl.innerHTML = emptyTipHtml('已开启新会话');
   }
   await loadSessions();
 }
@@ -2179,26 +2110,22 @@ if (searchInput) {
 }
 
 // 初始化：加载会话列表与用户提示词缓存；当前会话有记录则回看，并提示“已恢复旧会话”（await 后插横幅，避免被 loadMessages 清空）
-// 恢复的会话 id 不在当前智能体的列表（如上次用的是另一个智能体/主智能体）时按新会话处理，避免续写串台
+// 恢复的会话 id 不在本人会话列表时按新会话处理，避免续写串台
 inputEl.focus();
 loadPrompts();
-// 先就绪智能体清单再拉会话列表与三清单：showGreeting 依赖 chatAgents（否则首访开场白可能不渲染）；
-// 失效选择也在此清除，避免后续请求用旧 agentId（loadChatAgents 全 catch 永不 reject，串行安全）
-loadChatAgents().then(() => { refreshCapabilities(); return loadSessions(); }).then(async () => {
+refreshCapabilities();
+loadSessions().then(async () => {
   const cur = sessions.find(s => s.sessionId === sessionId);
   if (cur) {
     await loadMessages();
     showResumeTip(cur.title);
     return;
   }
-  if (!restoredId) { // 首访新会话：保持首屏提示（选中的智能体有开场白时渲染为首条气泡）
-    showGreeting(currentAgentId());
-    return;
-  }
-  // 恢复的旧会话 id 不在当前智能体的列表（如上次用的是另一个智能体）：按新会话处理，避免续写串台
+  if (!restoredId) return; // 首访新会话：保持首屏提示
+  // 恢复的旧会话 id 不在会话列表：按新会话处理，避免续写串台
   newSessionId();
   disposeAllCharts();
-  if (!showGreeting(currentAgentId())) messagesEl.innerHTML = emptyTipHtml('已开启新会话');
+  messagesEl.innerHTML = emptyTipHtml('已开启新会话');
 });
 </script>
 </body>
