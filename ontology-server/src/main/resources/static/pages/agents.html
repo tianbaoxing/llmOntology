@@ -206,6 +206,44 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .mf-stage { display: none; }          /* 窄屏降级：由下方①–⑦明细表充当有序消息列表 */
   .mf-table td.mf-mono { font-size: 11px; }
 }
+
+/* ---------- A2A 智能体 Tab（a2a- 前缀，与 ag-/mm-/mi- 隔离） ---------- */
+.a2a-status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; font-size: 12px; color: #6b7280; }
+.a2a-status .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; }
+.a2a-badge-src { background: #e0e7ff; color: #4338ca; }
+.a2a-badge-ok { background: #dcfce7; color: #15803d; }
+.a2a-badge-err { background: #fee2e2; color: #b91c1c; }
+.a2a-badge-init { background: #e5e7eb; color: #4b5563; }
+.a2a-err-box { margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; background: #fef2f2; color: #b91c1c; font-size: 13px; line-height: 1.6; word-break: break-all; }
+.a2a-name-link { color: #2563eb; cursor: pointer; }
+.a2a-name-link:hover { text-decoration: underline; }
+.a2a-empty { color: #9ca3af; text-align: center; padding: 30px 0; font-size: 13px; }
+.a2a-modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.a2a-modal-box { background: #fff; border-radius: 10px; width: min(760px, 92vw); max-height: 86vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.a2a-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e5e7eb; }
+.a2a-modal-head h3 { margin: 0; font-size: 16px; }
+.a2a-modal-close { border: none; background: none; font-size: 20px; color: #6b7280; cursor: pointer; line-height: 1; }
+.a2a-modal-body { padding: 14px 18px; overflow-y: auto; }
+.a2a-kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 13px; margin-bottom: 14px; }
+.a2a-kv .k { color: #6b7280; }
+.a2a-kv .v { color: #1f2937; word-break: break-all; }
+.a2a-sec-title { font-size: 13px; font-weight: 600; color: #374151; margin: 6px 0 8px; }
+.a2a-skill { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.a2a-skill .nm { font-size: 13px; font-weight: 600; color: #1f2937; }
+.a2a-skill .nm code { font-size: 12px; color: #475569; margin-left: 6px; }
+.a2a-skill .ds { font-size: 13px; color: #374151; margin-top: 4px; line-height: 1.6; }
+.a2a-skill .tags { margin-top: 6px; }
+.a2a-skill .tags span { display: inline-block; font-size: 11px; background: #f3f4f6; color: #4b5563; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.a2a-skill .ex { margin-top: 6px; font-size: 12px; color: #6b7280; line-height: 1.7; }
+#a2a-flow-modal .a2a-modal-box { width: 960px; }
+/* 凭证缺失：点击徽标打开配置说明（命令分 Linux / PowerShell 两种环境给出） */
+.a2a-badge-link { cursor: pointer; border-bottom: 1px dashed rgba(185,28,28,.45); }
+.a2a-badge-link:hover { background: #fecaca; }
+.a2a-cfg-p { margin: 0 0 10px; font-size: 13px; color: #374151; line-height: 1.8; }
+.a2a-cfg-h { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: #111827; }
+.a2a-cfg-note { margin: 0 0 8px; font-size: 12px; color: #6b7280; line-height: 1.8; }
+.a2a-cfg-os { margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: #4338ca; }
+.a2a-cfg-pre { margin: 0 0 10px; padding: 9px 12px; border-radius: 6px; background: #0f172a; color: #e2e8f0; font-family: Consolas, Monaco, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -214,6 +252,7 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
     <a class="ptab active" data-tab="agents" onclick="agSwitchTab('agents')">智能体管理</a>
     <a class="ptab" data-tab="models" onclick="agSwitchTab('models')">模型管理</a>
     <a class="ptab" data-tab="mcp" onclick="agSwitchTab('mcp')">MCP 管理</a>
+    <a class="ptab" data-tab="a2a" onclick="agSwitchTab('a2a')">A2A 智能体</a>
     <a class="ptab" data-tab="skills" onclick="agSwitchTab('skills')">Skills 管理</a>
   </div>
 
@@ -384,6 +423,17 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
     <div id="mm-list-body">加载中…</div>
   </div>
 
+  <!-- A2A 智能体（远端 A2A 协议智能体的发现与展示，a2a- 前缀） -->
+  <div id="tab-a2a" class="ag-wrap" style="display:none">
+    <div class="ag-head">
+      <h2>A2A 智能体 <span class="ag-hint">A2A 协议远程智能体名单：发现、展示与连通测试，暂不接入自建智能体；鉴权要求由各远端的卡片声明，平台据此携带凭证（共享密钥经环境变量 A2A_JWT_SECRET 注入）；名单来源由配置 app.a2a.discovery.provider 决定，修改后重启生效</span></h2>
+      <button class="btn primary" id="a2a-btn-refresh" onclick="a2aRefresh()">刷新名单</button>
+    </div>
+    <div id="a2a-status" class="a2a-status"></div>
+    <div id="a2a-error" class="a2a-err-box" style="display:none"></div>
+    <div id="a2a-list-body" class="muted" style="padding:12px 0">加载中…</div>
+  </div>
+
   <!-- Tab 4：Skills 管理（列表视图 + 详情视图） -->
   <div id="tab-skills" style="display:none">
     <div id="sk-stale-banner"></div>
@@ -463,6 +513,22 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
     <div class="mm-modal-foot">
       <button class="btn" onclick="mfCloseFlow()">关闭</button>
     </div>
+  </div>
+</div>
+
+<!-- A2A 调用流程图（打开时实时取卡；图上地址、能力、鉴权均来自该行卡片的真实数据） -->
+<div class="a2a-modal-mask" id="a2a-flow-modal" style="display:none">
+  <div class="a2a-modal-box">
+    <div class="a2a-modal-head"><h3 id="a2a-flow-title"></h3><button class="a2a-modal-close" onclick="a2aCloseFlow()">&times;</button></div>
+    <div class="a2a-modal-body" id="a2a-flow-body"></div>
+  </div>
+</div>
+
+<!-- 凭证缺失说明（点击列表里的「缺失」徽标打开；配置命令分 Linux / PowerShell 两种环境给出） -->
+<div class="a2a-modal-mask" id="a2a-cfg-modal" style="display:none" onclick="if(event.target===this)a2aCloseCfg()">
+  <div class="a2a-modal-box">
+    <div class="a2a-modal-head"><h3 id="a2a-cfg-title"></h3><button class="a2a-modal-close" onclick="a2aCloseCfg()">&times;</button></div>
+    <div class="a2a-modal-body" id="a2a-cfg-body"></div>
   </div>
 </div>
 
@@ -951,14 +1017,459 @@ function agSwitchTab(tab) {
   $('tab-agents').style.display = tab === 'agents' ? '' : 'none';
   $('tab-models').style.display = tab === 'models' ? '' : 'none';
   $('tab-mcp').style.display = tab === 'mcp' ? '' : 'none';
+  $('tab-a2a').style.display = tab === 'a2a' ? '' : 'none';
   $('tab-skills').style.display = tab === 'skills' ? '' : 'none';
   if (tab === 'models' && !miLoaded) { miLoaded = true; miLoadList(); }
   if (tab === 'mcp' && !mmLoaded) { mmLoaded = true; mmLoadList(); }
+  if (tab === 'a2a' && !a2aLoaded) { a2aLoaded = true; a2aLoad(); }
   if (tab === 'skills' && !skTabLoaded) {
     skTabLoaded = true;
     loadSkills().catch(e => showMsg('Skills 加载失败：' + e.message, false));
   }
 }
+
+/* ---------- A2A 智能体（a2a- 前缀，与 ag-/mm-/mi- 隔离） ---------- */
+let a2aLoaded = false;
+const A2A_SOURCE_LABELS = { config: '配置文件', none: '不加载', nacos: 'Nacos', consul: 'Consul', polaris: '北极星' };
+
+function a2aFmtTime(iso) {
+  try {
+    const d = new Date(iso), p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  } catch (e) { return iso; }
+}
+
+function a2aRender(d) {
+  a2aRows = d.agents;
+  const src = `<span class="badge a2a-badge-src">来源：${esc(A2A_SOURCE_LABELS[d.provider] || d.provider)}</span>`;
+  let status;
+  if (d.lastError) status = '<span class="badge a2a-badge-err">加载失败</span>';
+  else if (d.lastLoadedAt) status = `<span class="badge a2a-badge-ok">已加载 · ${d.agents.length} 个</span>`;
+  else status = '<span class="badge a2a-badge-init">未加载</span>';
+  const auto = d.refreshable ? `<span>每 ${d.cacheSeconds} 秒自动刷新</span>` : '';
+  const time = d.lastLoadedAt ? `<span>上次成功加载：${a2aFmtTime(d.lastLoadedAt)}</span>` : '';
+  $('a2a-status').innerHTML = src + status + auto + time;
+
+  const err = $('a2a-error');
+  if (d.lastError) {
+    err.style.display = '';
+    err.textContent = '加载失败' + (d.lastLoadedAt ? '（以下为上一次成功加载的名单）' : '') + '：' + d.lastError;
+  } else {
+    err.style.display = 'none';
+  }
+
+  if (!d.agents.length) {
+    $('a2a-list-body').innerHTML = '<div class="a2a-empty">名单为空</div>';
+    return;
+  }
+  const rows = d.agents.map(a => `<tr>
+    <td><span class="a2a-name-link" onclick="a2aShowCard(${esc(JSON.stringify(a.name))})">${esc(a.name)}</span></td>
+    <td>${esc(a.description || '')}</td>
+    <td>${code(a.baseUrl)}</td>
+    <td title="${esc(a.authRequirement || '')}">${esc(a.authRequirement || '')}</td>
+    <td title="${esc(a.credentialMessage || '')}">${a2aCredentialBadge(a)}</td>
+    <td><button class="btn sm ghost" onclick="a2aShowCard(${esc(JSON.stringify(a.name))})">查看卡片</button>
+      <button class="btn sm ghost" onclick="a2aShowFlow(${esc(JSON.stringify(a.name))})" title="按该行卡片展示 A2A 调用流程图">ⓘ 流程图</button>
+      <button class="btn sm ghost" onclick="a2aTestConnectivity(${esc(JSON.stringify(a.name))}, this)" title="按卡片声明的鉴权要求携带凭证取卡一次，区分凭证缺失 / 鉴权失败 / 不可达">连通测试</button></td>
+  </tr>`).join('');
+  $('a2a-list-body').innerHTML = '<table><tr><th>名称</th><th>能力描述</th><th>服务地址</th><th>鉴权要求</th><th>凭证状态</th><th>操作</th></tr>' + rows + '</table>';
+}
+
+/** 凭证状态徽标：配置状态；做过连通测试且鉴权失败时以测试结果为准。
+ *  「缺失」可点击：弹出配置说明（Linux / PowerShell 两种环境的命令） */
+function a2aCredentialBadge(a) {
+  const s = a.credentialStatus || '';
+  let cls = 'a2a-badge-init';
+  if (s === '已配置' || s === '未要求') cls = 'a2a-badge-ok';
+  if (s === '缺失' || s === '鉴权失败' || s === '不支持') cls = 'a2a-badge-err';
+  const tested = a.connectivity ? ` · 测试：${esc(a.connectivity)}` : '';
+  if (s === '缺失') {
+    return `<span class="badge ${cls} a2a-badge-link" style="white-space:nowrap" title="点击查看配置方法"
+      onclick="a2aShowCfg(${esc(JSON.stringify(a.name))})">${esc(s)}${tested} ⓘ</span>`;
+  }
+  return `<span class="badge ${cls}" style="white-space:nowrap">${esc(s)}${tested}</span>`;
+}
+
+/** 凭证缺失说明：讲清「缺什么 + 怎么配」，命令按 Linux 与 PowerShell 两种环境分别给出 */
+function a2aShowCfg(name) {
+  const row = a2aRows.find(a => a.name === name) || { name: name };
+  const pre = t => `<pre class="a2a-cfg-pre">${esc(t)}</pre>`;
+  const S = '<密钥>';
+  $('a2a-cfg-title').textContent = '凭证缺失 · ' + name;
+  $('a2a-cfg-body').innerHTML = `
+    <p class="a2a-cfg-p"><b>为什么显示「缺失」</b>：该行卡片声明要求 ${esc(row.authRequirement || '鉴权')}，凭证由本平台按这条声明现场签发（HS256 JWT，aud 取该行名称 ${code(name)}），而本平台没有配置共享密钥，签不出令牌，因此判定为缺失。该状态只看本平台配置，与远端是否可达无关。${row.credentialMessage ? '原因：' + esc(row.credentialMessage) + '。' : ''}</p>
+    <p class="a2a-cfg-p">处理办法：把<b>同一个</b>密钥同时配到本平台和被调方 ${code(name)}，再重启本服务（密钥在启动时读取，改完不重启不生效）。</p>
+
+    <div class="a2a-cfg-h">① 准备密钥</div>
+    <p class="a2a-cfg-note">二选一：直接取被调方启动日志里打印的值（被调方没配密钥时会随机生成并打印「[A2A 鉴权] 未配置环境变量 A2A_JWT_SECRET，已随机生成共享密钥 …」），或用下面的命令生成一个。要求 ASCII、不加引号。</p>
+    <div class="a2a-cfg-os">Linux</div>
+    ${pre('openssl rand -base64 32')}
+    <div class="a2a-cfg-os">PowerShell</div>
+    ${pre(`$b = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+[Convert]::ToBase64String($b)`)}
+    <p class="a2a-cfg-note">命令输出即为密钥，下文示例里的 ${code(S)} 全部替换成它。</p>
+
+    <div class="a2a-cfg-h">② 配到本平台（ontology-server）</div>
+    <p class="a2a-cfg-note">配的是环境变量 <code>A2A_JWT_SECRET</code>（对应配置项 app.a2a.jwt-secret），服务启动时读取：临时设置只对当前终端/窗口及其中启动的进程生效；常驻设置要新开窗口或重启服务才生效。按运行环境选对应的语法，值用单引号包住。</p>
+    <div class="a2a-cfg-os">Linux</div>
+    ${pre(`# 临时：当前终端（在该终端里启动服务）
+export A2A_JWT_SECRET='${S}'
+
+# 常驻：写进 systemd 单元（改完 systemctl daemon-reload）
+Environment="A2A_JWT_SECRET=${S}"
+
+# 常驻：或写进 /etc/environment（整行只写 KEY=VALUE，不加引号、不写 export）
+A2A_JWT_SECRET=${S}`)}
+    <div class="a2a-cfg-os">PowerShell</div>
+    ${pre(`# 临时：当前窗口（在该窗口里启动服务）
+$env:A2A_JWT_SECRET = '${S}'
+
+# 常驻：用户级（新开窗口生效）
+[Environment]::SetEnvironmentVariable('A2A_JWT_SECRET', '${S}', 'User')
+
+# 常驻：系统级（需管理员权限）
+[Environment]::SetEnvironmentVariable('A2A_JWT_SECRET', '${S}', 'Machine')`)}
+    <p class="a2a-cfg-note">服务若由 IDE 启动，进程不会继承上面在终端里临时设置的变量：请先设用户级/系统级变量再重启服务，或在运行配置的 Environment variables 里补上同名变量。</p>
+
+    <div class="a2a-cfg-h">③ 配到被调方（${esc(name)}）</div>
+    <p class="a2a-cfg-note">被调方用同一个密钥验签，令牌的 aud 就是该行名称 ${code(name)}，不需要额外配置受众。若被调方也没配密钥，它启动时是随机生成的（每次重启都变），要先固定成同一个值。</p>
+    <div class="a2a-cfg-os">Linux</div>
+    ${pre(`export A2A_JWT_SECRET='${S}'   # 常驻写进它的启动脚本或 systemd 单元`)}
+    <div class="a2a-cfg-os">PowerShell</div>
+    ${pre(`$env:A2A_JWT_SECRET = '${S}'   # 常驻用 SetEnvironmentVariable(..., 'User')`)}
+    <p class="a2a-cfg-note">被调方若支持强制校验（如 loan-agent 的 loan.a2a.auth.mode=enforce），两侧都配好后再打开拦截。</p>
+
+    <div class="a2a-cfg-h">④ 重启并验证</div>
+    <p class="a2a-cfg-note">按当前启动方式重启本服务（IDE 里停止后重启 / systemctl restart / 重新执行启动命令），刷新名单，状态应变为「已配置」。但这只代表本平台的签发器就绪；密钥是否与被调方一致，要等被调方开启强制校验后真实调用一次才能确认——取卡是匿名请求，取卡成功不代表密钥正确。</p>`;
+  $('a2a-cfg-modal').style.display = 'flex';
+}
+
+function a2aCloseCfg() { $('a2a-cfg-modal').style.display = 'none'; }
+
+async function a2aTestConnectivity(name, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api('GET', '/api/a2a/agents/' + encodeURIComponent(name) + '/connectivity');
+    showMsg('连通测试 · ' + name + '：' + r.status + '（' + r.message + '）', r.status === '正常');
+    await a2aLoad();
+  } catch (e) {
+    showMsg('连通测试失败：' + e.message, false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function a2aLoad() {
+  a2aRender(await api('GET', '/api/a2a/agents'));
+}
+
+async function a2aRefresh() {
+  const btn = $('a2a-btn-refresh');
+  btn.disabled = true;
+  try {
+    const d = await api('POST', '/api/a2a/agents/refresh');
+    a2aRender(d);
+    showMsg(d.lastError ? '刷新失败：' + d.lastError : '刷新成功，共 ' + d.agents.length + ' 个远端智能体', !d.lastError);
+  } catch (e) {
+    showMsg('刷新失败：' + e.message, false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function a2aShowCard(name) {
+  let mask = $('a2a-card-modal');
+  if (!mask) {
+    mask = document.createElement('div');
+    mask.id = 'a2a-card-modal';
+    mask.className = 'a2a-modal-mask';
+    mask.onclick = e => { if (e.target === mask) mask.style.display = 'none'; };
+    mask.innerHTML = `<div class="a2a-modal-box">
+      <div class="a2a-modal-head"><h3 id="a2a-card-title"></h3><button class="a2a-modal-close" onclick="this.closest('.a2a-modal-mask').style.display='none'">&times;</button></div>
+      <div class="a2a-modal-body" id="a2a-card-body"></div>
+    </div>`;
+    document.body.appendChild(mask);
+  }
+  $('a2a-card-title').textContent = 'Agent Card · ' + name;
+  $('a2a-card-body').innerHTML = '<div class="a2a-empty">正在向远端取卡…</div>';
+  mask.style.display = '';
+  try {
+    a2aRenderCard(await api('GET', '/api/a2a/agents/' + encodeURIComponent(name) + '/card'));
+  } catch (e) {
+    $('a2a-card-body').innerHTML = `<div class="a2a-err-box" style="margin:0">${esc(e.message)}</div>`;
+  }
+}
+
+function a2aRenderCard(c) {
+  const kv = [
+    ['名称', esc(c.name)], ['描述', esc(c.description || '')], ['服务地址', code(c.url)],
+    ['版本', esc(c.version || '')], ['协议版本', esc(c.protocolVersion || '')],
+    ['传输方式', esc(c.preferredTransport || '')],
+    ['输入格式', esc((c.defaultInputModes || []).join(', '))], ['输出格式', esc((c.defaultOutputModes || []).join(', '))]
+  ];
+  if (c.documentationUrl) kv.push(['文档', `<a href="${esc(c.documentationUrl)}" target="_blank" rel="noopener">${esc(c.documentationUrl)}</a>`]);
+  const head = '<div class="a2a-kv">' + kv.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('') + '</div>';
+
+  let skills = '<div class="a2a-empty">该智能体未声明技能</div>';
+  if (c.skills && c.skills.length) {
+    skills = '<div class="a2a-sec-title">技能（' + c.skills.length + '）</div>' + c.skills.map(s => {
+      const tags = (s.tags || []).map(t => `<span>${esc(t)}</span>`).join('');
+      const ex = (s.examples || []).length ? '<div class="ex">示例问题：<br>' + s.examples.map(e => '· ' + esc(e)).join('<br>') + '</div>' : '';
+      return `<div class="a2a-skill">
+        <div class="nm">${esc(s.name || s.id)}<code>${esc(s.id)}</code></div>
+        ${s.description ? `<div class="ds">${esc(s.description)}</div>` : ''}
+        ${tags ? `<div class="tags">${tags}</div>` : ''}
+        ${ex}
+      </div>`;
+    }).join('');
+  }
+  $('a2a-card-body').innerHTML = head + skills;
+}
+
+/* ---------- A2A 调用流程图（a2a-flow；与 mf- 隔离，不复用 MCP 的渲染函数） ----------
+ * 打开时实时取卡：取卡地址来自该行 baseUrl，调用地址/能力/鉴权/技能均来自卡片真实数据；
+ * 只有协议规定的方法名（message/stream 等）是固定文案。
+ */
+let a2aRows = [];             // 当前列表行（流程图按名称取 baseUrl）
+let a2aFlowCtx = null;        // 当前行的取卡结果与派生上下文
+let a2aFlowTab = 'stream';    // 当前 Tab：stream / send
+const A2A_FLOW_MARK = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+const A2A_FLOW_TABS = {
+  stream: '流式 message/stream',
+  send: '非流式 message/send'
+};
+
+/** 单个鉴权方案的展示文案（只描述卡片声明了什么） */
+function a2aSchemeDesc(s) {
+  switch (s.type) {
+    case 'apiKey': return `${s.in || ''} ${s.name || ''}`.trim();
+    case 'http': return (s.scheme || '') + (s.bearerFormat ? ' · ' + s.bearerFormat : '');
+    case 'oauth2': return s.oauth2MetadataUrl || '';
+    case 'openIdConnect': return s.openIdConnectUrl || '';
+    case 'mutualTLS': return '';
+    default: return '';
+  }
+}
+
+/** 由列表行与真实卡片派生流程图上下文 */
+function a2aFlowCtxOf(row, c) {
+  const base = String(row.baseUrl || '').replace(/\/+$/, '');
+  const schemes = c.securitySchemes || {};
+  const keys = c.security || [];
+  const caps = c.capabilities || {};
+  const skills = c.skills || [];
+  return {
+    base: base,
+    cardUrlLabel: base + '/.well-known/agent-card.json',
+    callUrl: c.url || '',
+    callPath: a2aCut(a2aPathOf(c.url), 26),
+    server: c.name || '',
+    transport: c.preferredTransport || '',
+    protocol: c.protocolVersion || '',
+    version: c.version || '',
+    streaming: !!caps.streaming,
+    push: !!caps.pushNotifications,
+    extended: !!c.supportsAuthenticatedExtendedCard,
+    schemes: schemes,
+    keys: keys,
+    secured: keys.length > 0,
+    authDesc: keys.map(k => schemes[k] ? `${k}（${a2aSchemeDesc(schemes[k])}）` : k).join('、'),
+    row: row,
+    skills: skills,
+    skillNames: skills.slice(0, 3).map(s => s.name || s.id),
+    provider: c.provider,
+    signatures: Number(c.signatureCount || 0)
+  };
+}
+
+/** 取 URL 路径部分（容错：非法 URL 时剥离协议与主机） */
+function a2aPathOf(u) {
+  try { return new URL(u, location.href).pathname || '/'; } catch (e) {
+    return String(u || '').replace(/^[a-zA-Z]+:\/\/[^/]+/, '') || '/';
+  }
+}
+
+/** 取路径并截断，避免胶囊撑破泳道 */
+function a2aCut(s, max) {
+  const v = String(s || '');
+  return v.length <= max ? v : '…' + v.slice(-(max - 1));
+}
+
+async function a2aShowFlow(name) {
+  const row = a2aRows.find(a => a.name === name);
+  if (!row) return;
+  const modal = $('a2a-flow-modal');
+  modal.style.display = 'flex';
+  $('a2a-flow-title').textContent = 'A2A 调用流程 · ' + name;
+  $('a2a-flow-body').innerHTML = '<div class="a2a-empty">正在向远端取卡…</div>';
+  try {
+    const card = await api('GET', '/api/a2a/agents/' + encodeURIComponent(name) + '/card');
+    a2aFlowCtx = a2aFlowCtxOf(row, card);
+    a2aFlowTab = a2aFlowCtx.streaming ? 'stream' : 'send';
+    a2aFlowRender();
+  } catch (e) {
+    $('a2a-flow-body').innerHTML = `<div class="a2a-err-box" style="margin:0">取卡失败：${esc(e.message)}</div>`;
+  }
+}
+
+function a2aCloseFlow() { $('a2a-flow-modal').style.display = 'none'; }
+
+function a2aSwitchFlow(tab) {
+  a2aFlowTab = tab;
+  a2aFlowRender();
+}
+
+/** 当前行的凭证状态文案：取自名单里的凭证状态（只显示已配置 / 缺失与原因，不显示凭证内容） */
+function a2aCredNote() {
+  const c = a2aFlowCtx;
+  if (!c.secured) return '卡片未声明 security，不需要凭证';
+  const row = c.row || {};
+  const s = row.credentialStatus || '未解析';
+  return '凭证状态：' + s + (row.credentialMessage ? '（' + row.credentialMessage + '）' : '');
+}
+
+/** 协议固定步骤 + 按卡片出现的条件步骤，组成当前 Tab 的消息序列 */
+function a2aFlowMessages(key) {
+  const c = a2aFlowCtx;
+  const auth = c.secured ? '；请求头按 security 带凭证' : '；卡片未声明 security';
+  const note = a2aCredNote();
+  const params = '{message:{role, parts, messageId}, configuration?}';
+  const m = [
+    { dir: 'req', method: 'GET ' + a2aCut(c.cardUrlLabel, 30), params: c.secured ? '先匿名取卡，401 时带凭证重试' : '匿名取卡',
+      detail: 'GET ' + c.cardUrlLabel + '\n先不带凭证取卡；远端返回 401 且平台有该智能体的凭证时，带凭证重试一次\n' + note },
+    { dir: 'ret', method: '200 · Agent Card', params: `协议 ${c.protocol} · ${c.skills.length} 个技能`,
+      detail: `${c.server} v${c.version}\nurl ${c.callUrl}\n传输 ${c.transport}` },
+  ];
+  if (c.extended) {
+    m.push({ dir: 'req', method: 'POST ' + c.callPath + ' · agent/getAuthenticatedExtendedCard',
+      params: '需鉴权 · ' + note,
+      detail: '卡片声明 supportsAuthenticatedExtendedCard=true：需带凭证 POST 换取完整卡片（公开卡片可能为精简版）\n' + note });
+  }
+  const detail = `JSON-RPC 2.0：{jsonrpc, id, method:"${key === 'stream' ? 'message/stream' : 'message/send'}", params:{message:{role:"user", parts:[{kind:"text", text}], messageId}, configuration?}}\n请求头 Content-Type: application/json${c.secured ? '；鉴权：' + c.authDesc : '；卡片未声明 security，无鉴权头'}\n` + note;
+  if (key === 'stream') {
+    m.push({ dir: 'req', focus: true, method: 'POST ' + c.callPath + ' · message/stream', params: params + auth, detail: detail },
+      { dir: 'ret', method: 'SSE · Task | Message', params: '首个事件', detail: '首个事件：Task{state:working}，或远端不经任务直接回 Message' },
+      { dir: 'ret', method: 'SSE · TaskStatusUpdateEvent', params: '{task:{state}}', detail: '状态事件：working → input-required → completed / failed' },
+      { dir: 'ret', method: 'SSE · TaskArtifactUpdateEvent', params: '{artifact:{name, parts}}', detail: '结果分片；lastChunk=true 表示该 artifact 结束' },
+      { dir: 'ret', method: 'SSE · 终态', params: 'completed → Msg', detail: 'A2aAgent 收到终态后转为 Msg 返回；PostCallEvent 时 client.close() 关闭连接' });
+  } else {
+    m.push({ dir: 'req', focus: true, method: 'POST ' + c.callPath + ' · message/send', params: params + auth, detail: detail },
+      { dir: 'ret', method: '200 · Task | Message', params: '单次 JSON 响应', detail: '返回 Task{state}（可能为 working，需后续查询）或 Message' });
+  }
+  return m;
+}
+
+/** 当前 Tab 的图外补充调用 */
+function a2aFlowExtra(key) {
+  const c = a2aFlowCtx;
+  const rows = [];
+  if (key === 'send') rows.push({ no: '—', m: 'tasks/get', d: '卡片 capabilities.streaming=' + c.streaming + '，走非流式；返回的 Task 仍在运行时需轮询' });
+  if (key === 'stream') rows.push({ no: '—', m: 'tasks/resubscribe', d: '连接中断后按 taskId 重新订阅事件流' });
+  rows.push({ no: '—', m: 'tasks/cancel', d: 'A2aAgent.interrupt() 时发送，取消当前任务' });
+  if (c.push) rows.push({ no: '—', m: 'pushNotificationConfig', d: '卡片 capabilities.pushNotifications=true：可在 configuration 中配置 webhook 推送结果' });
+  return rows;
+}
+
+/** 胶囊宽度估算：汉字 12.5px、其余 6.8px，另加 24px 内边距 */
+function a2aFlowCapW(t) {
+  let w = 0;
+  for (const ch of t) w += /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 12.5 : 6.8;
+  return Math.min(400, Math.max(96, Math.round(w + 24)));
+}
+
+/** 时序图：两条泳道，消息行 y = 132 + index*50 */
+function a2aFlowSvg(key, f) {
+  const firstY = 132, step = 50, cx = 360;
+  const lastY = firstY + (f.messages.length - 1) * step;
+  const rows = f.messages.map((m, i) => {
+    const y = firstY + i * step, isReq = m.dir === 'req', w = a2aFlowCapW(m.method), cls = m.focus ? ' focus' : '';
+    return `<path class="ar${isReq ? '' : ' ret'}${cls}" d="${isReq ? `M152 ${y} H562` : `M568 ${y} H158`}" marker-end="url(#a2aArrow${m.focus ? 'F' : ''}-${key})"/>`
+      + `<rect class="cap${cls}" x="${cx - w / 2}" y="${y - 12}" width="${w}" height="24" rx="8"/>`
+      + `<text class="ml${cls}" x="${cx}" y="${y + 4}" text-anchor="middle">${esc(m.method)}</text>`
+      + `<text class="mp" x="${cx}" y="${y + 23}" text-anchor="middle">${esc(m.params)}</text>`;
+  }).join('');
+  const marker = (id, color) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L7 4 L1 7 Z" fill="${color}"/></marker>`;
+  return `<svg viewBox="0 0 720 ${lastY + 50}" role="img" aria-label="A2A 调用时序：取卡与 ${key === 'stream' ? '流式' : '非流式'}消息调用">
+    <defs>${marker('a2aArrow-' + key, '#94a3b8')}${marker('a2aArrowF-' + key, '#2563eb')}</defs>
+    <rect class="box" x="32" y="20" width="220" height="54" rx="8"/>
+    <text class="pl" x="142" y="43" text-anchor="middle">平台 A2aAgent</text>
+    <text class="pc" x="142" y="62" text-anchor="middle">a2a-java client</text>
+    <rect class="box focus" x="468" y="20" width="220" height="54" rx="8"/>
+    <text class="pl" x="578" y="43" text-anchor="middle">${esc(f.server)}</text>
+    <text class="pc" x="578" y="62" text-anchor="middle">${esc(f.serverSub)}</text>
+    <path class="ll" d="M142 80 V${lastY + 24}"/>
+    <path class="ll" d="M578 80 V${lastY + 24}"/>
+    ${rows}
+  </svg>`;
+}
+
+function a2aFlowTable(f) {
+  const rows = f.messages.map((m, i) =>
+    `<tr><td>${A2A_FLOW_MARK[i]}</td><td>${esc((m.dir === 'req' ? '→ ' : '← ') + m.method)}</td><td class="mf-mono">${esc(m.detail || m.params)}</td></tr>`).join('');
+  const extra = f.extra.map(e => `<tr><td>${e.no}</td><td>${esc(e.m)}</td><td class="mf-mono">${esc(e.d)}</td></tr>`).join('');
+  return `<table class="mf-table"><tr><th>#</th><th>消息</th><th>参数 / 结果（取自该行卡片）</th></tr>${rows}${extra}</table>`;
+}
+
+/** 鉴权区：只展示卡片声明的鉴权要求 */
+function a2aFlowAuthHtml() {
+  const c = a2aFlowCtx;
+  const tip = '<b>凭证状态</b>　' + esc(a2aCredNote()) + (c.secured ? '；页面不展示凭证内容，可用列表中的「连通测试」验证' : '');
+  if (!Object.keys(c.schemes).length) {
+    return `<div class="mf-chip" style="margin:0 0 12px"><b>鉴权要求</b>　该卡片未声明 securitySchemes；${tip}</div>`;
+  }
+  const rows = Object.entries(c.schemes).map(([k, s]) =>
+    `<tr><td>${esc(k)}</td><td>${esc(s.type)}</td><td>${esc(a2aSchemeDesc(s))}</td><td>${esc(s.description || '')}</td><td>${c.keys.includes(k) ? '要求' : '—'}</td></tr>`).join('');
+  return `<div class="mf-chip" style="margin:0 0 12px"><b>鉴权要求</b>　security 要求方案：${esc(c.keys.join('、') || '（未声明）')}；${tip}</div>`
+    + `<table class="mf-table" style="margin-top:0"><tr><th>方案</th><th>类型</th><th>参数</th><th>说明</th><th>security</th></tr>${rows}</table>`;
+}
+
+function a2aFlowPanelHtml(key) {
+  const c = a2aFlowCtx;
+  const f = { messages: a2aFlowMessages(key), extra: a2aFlowExtra(key), server: c.server, serverSub: c.transport };
+  const sub = key === 'stream'
+    ? '单次 POST 建立 SSE 连接，状态与结果分片沿同一连接推送'
+    : '单次 POST 返回 JSON；客户端或卡片任一侧不支持流式时走此路径';
+  const chips = [
+    `<b>流式判定</b>　客户端 streaming 默认 true；该卡片 capabilities.streaming=${c.streaming} → 实际走 <code>${c.streaming ? 'message/stream' : 'message/send'}</code>`,
+    `<b>技能来源</b>　卡片 skills 共 ${c.skills.length} 个：${esc(c.skillNames.join(', '))}${c.skills.length > c.skillNames.length ? ' …' : ''}`,
+    '<b>平台侧方法链</b>　<code>AgentCardFetcher.fetch()</code>（匿名取卡，401 时按卡片要求带凭证重试）→ 每次 call 时 <code>Client.builder(card).withTransport(A2aClientTransportFactory 生成、含凭证拦截器的 JSONRPCTransport).build()</code> → <code>a2aClient.sendMessage()</code> → <code>ClientEventHandlerRouter</code> → Msg → <code>client.close()</code>'
+  ];
+  return `<div class="mf-panel active" data-tab="${key}">
+    <div class="mf-sub">${sub}</div>
+    <div class="mf-stage">${a2aFlowSvg(key, f)}</div>
+    ${chips.map(x => `<div class="mf-chip">${x}</div>`).join('')}
+    ${a2aFlowTable(f)}
+  </div>`;
+}
+
+function a2aFlowRender() {
+  const c = a2aFlowCtx;
+  const meta = [
+    ['取卡地址', c.cardUrlLabel], ['调用地址', c.callUrl], ['协议版本', c.protocol], ['传输方式', c.transport],
+    ['流式能力', c.streaming ? '支持' : '不支持'], ['扩展卡片', c.extended ? '需要鉴权获取' : '无'],
+    ['签名', c.signatures ? c.signatures + ' 个 JWS' : '未签名'],
+    ['提供方', c.provider ? (c.provider.organization || '') + (c.provider.url ? ' · ' + c.provider.url : '') : '未声明'],
+    ['凭证', a2aCredNote()]
+  ];
+  const tabs = Object.entries(A2A_FLOW_TABS).map(([k, v]) =>
+    `<button class="mf-tab${k === a2aFlowTab ? ' active' : ''}" onclick="a2aSwitchFlow('${k}')">${esc(v)}</button>`).join('');
+  $('a2a-flow-body').innerHTML =
+    `<div class="mf-meta">${meta.map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>`
+    + a2aFlowAuthHtml()
+    + `<div class="mf-tabs">${tabs}</div>`
+    + a2aFlowPanelHtml(a2aFlowTab);
+}
+
+/* 遮罩点击与 ESC 关闭（只作用于本弹框） */
+(function a2aFlowBind() {
+  const modal = $('a2a-flow-modal');
+  if (!modal) return;
+  modal.addEventListener('click', e => { if (e.target === modal) a2aCloseFlow(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modal.style.display !== 'none') a2aCloseFlow();
+  });
+})();
 
 /* ---------- 列表 ---------- */
 async function miLoadList() {
