@@ -33,27 +33,48 @@ public class JwtTokenIssuer {
     private static final String HMAC_SHA256 = "HS256";
     private static final long TTL_SECONDS = 600;
     private static final long REUSE_MARGIN_SECONDS = 60;
+    /** HS256 要求密钥不短于哈希输出长度（256 位 = 32 字节），否则 jose4j 拒绝签名 */
+    private static final int MIN_SECRET_BYTES = 32;
 
     private record Cached(String token, long expiresAt) {
     }
 
-    /** 未配置共享密钥时为 null */
+    /** 共享密钥缺失或不合规时为 null */
     private final Key key;
+    /** key 为 null 的原因（缺配置 / 长度不足），供启动日志与页面展示 */
+    private final String unavailableReason;
     private final ConcurrentMap<String, Cached> cache = new ConcurrentHashMap<>();
 
     public JwtTokenIssuer(A2aProperties properties) {
-        String secret = properties.jwtSecret();
-        this.key = secret == null || secret.isBlank() ? null
-                : new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HMACSHA256");
+        String secret = properties.jwtSecret() == null ? "" : properties.jwtSecret().trim();
+        int bytes = secret.getBytes(StandardCharsets.UTF_8).length;
+        if (secret.isEmpty()) {
+            this.key = null;
+            this.unavailableReason = "未配置共享密钥（环境变量 A2A_JWT_SECRET）";
+        } else if (bytes < MIN_SECRET_BYTES) {
+            // 密钥过短时不能签名，按「未配置」处理：启动照常，委派时把原因交给模型与运维
+            this.key = null;
+            this.unavailableReason = "共享密钥只有 " + bytes + " 字节，HS256 要求至少 " + MIN_SECRET_BYTES
+                    + " 字节（256 位），请把 A2A_JWT_SECRET 换成至少 32 个 ASCII 字符";
+        } else {
+            this.key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HMACSHA256");
+            this.unavailableReason = null;
+        }
         if (key != null) {
             log.info("[A2A 凭证] JWT 签发已就绪：HS256，iss={}，ttl={}s", ISSUER, TTL_SECONDS);
         } else {
-            log.warn("[A2A 凭证] 未配置 app.a2a.jwt-secret（环境变量 A2A_JWT_SECRET），要求 JWT 鉴权的远端将无法调用");
+            log.warn("[A2A 凭证] {}：要 JWT 鉴权的远端仍会注册为子智能体，但委派时会被远端拒绝（401）",
+                    unavailableReason);
         }
     }
 
     public boolean enabled() {
         return key != null;
+    }
+
+    /** 未启用时的原因（启用时为 null） */
+    public String unavailableReason() {
+        return unavailableReason;
     }
 
     /**
@@ -63,7 +84,7 @@ public class JwtTokenIssuer {
      */
     public String issue(String audience, List<String> scopes, String onBehalfOf) {
         if (key == null) {
-            throw new IllegalStateException("未配置 A2A JWT 共享密钥");
+            throw new IllegalStateException("无法签发 A2A JWT：" + unavailableReason);
         }
         String scope = scopes == null || scopes.isEmpty() ? null : String.join(" ", scopes);
         String cacheKey = audience + "\u0000" + scope + "\u0000" + onBehalfOf;

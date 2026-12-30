@@ -38,7 +38,7 @@ public class CredentialProvider {
                 return Credential.none();
             case BEARER:
                 if (!jwt.enabled()) {
-                    return Credential.missing("该智能体要求 JWT 鉴权，平台未配置共享密钥（环境变量 A2A_JWT_SECRET）");
+                    return Credential.missing("该智能体要求 JWT 鉴权，平台无法签发令牌：" + jwt.unavailableReason());
                 }
                 return Credential.bearer(jwt.issue(agentName, auth.scopes(), onBehalfOf));
             default:

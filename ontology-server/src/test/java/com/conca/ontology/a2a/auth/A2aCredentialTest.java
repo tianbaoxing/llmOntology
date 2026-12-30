@@ -153,6 +153,18 @@ class A2aCredentialTest {
         assertFalse(new JwtTokenIssuer(new A2aProperties(List.of(), "")).enabled());
     }
 
+    /** 密钥短于 32 字节时 HS256 无法签名：按未配置处理，返回原因而不是抛异常打挂启动 */
+    @Test
+    void jwt_disabledWhenSecretTooShort() {
+        JwtTokenIssuer issuer = new JwtTokenIssuer(new A2aProperties(List.of(), "abcd"));
+        assertFalse(issuer.enabled());
+        assertTrue(issuer.unavailableReason().contains("32"));
+        Credential c = providerOf("abcd").resolve("loan-agent", BEARER, null);
+        assertEquals(Credential.Kind.MISSING, c.kind());
+        assertFalse(c.sendable());
+        assertTrue(c.message().contains("32"));
+    }
+
     // ---------------- 凭证解析 ----------------
 
     @Test
