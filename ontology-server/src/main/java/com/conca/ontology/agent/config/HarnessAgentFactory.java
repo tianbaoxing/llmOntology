@@ -183,15 +183,16 @@ public class HarnessAgentFactory {
 
         // MCP 外接工具（注册表驱动）：mcp_info 表 enabled 行，Toolkit 原生 registerMcpClient
         // 注册（工具 isMcp=true，追踪/Studio 自动识别 tool_source=mcp）；
-        // 自动传输 Streamable 优先→SSE 兜底，单端点失败降级告警不阻断装配（MCP 服务未启动同样降级）
+        // 注册前先做 TCP 连通性预检：地址不通仅告警一次并跳过，不阻断装配；
+        // 自动传输 Streamable 优先→SSE 兜底。
         List<McpInfoEntity> mcpEndpoints = mcpInfoServiceProvider.getObject().listEnabled();
         for (McpInfoEntity mcp : mcpEndpoints) {
             McpEndpointConnector.Registration reg = McpEndpointConnector.register(toolkit,
                     mcp.getName(), mcp.getUrl(), mcp.getTransport(),
                     Duration.ofSeconds(15), Duration.ofSeconds(20));
             if (reg == null) {
-                log.warn("MCP 端点 [{}] 注册失败（url={}），本实例不提供该端点工具",
-                        mcp.getName(), mcp.getUrl());
+                // 不可达已由预检告警、握手失败已由 tryRegister 告警，此处不再重复打印
+                log.debug("MCP 端点 [{}] 未注册，本实例不提供该端点工具", mcp.getName());
             }
         }
 
