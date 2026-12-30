@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import com.conca.ontology.a2a.discovery.RemoteAgent;
 
+import io.a2a.client.transport.jsonrpc.JSONRPCTransport;
 import io.a2a.client.transport.jsonrpc.JSONRPCTransportConfigBuilder;
 import io.a2a.client.transport.spi.ClientTransportConfig;
 import io.a2a.client.transport.spi.interceptors.ClientCallContext;
@@ -33,7 +34,7 @@ public class A2aClientTransportFactory {
     }
 
     /** 出站调用所需信息：传输层配置 + 用于构建 A2aAgentConfig 的卡片 */
-    public record Transport(ClientTransportConfig<?> config, String agentName) {
+    public record Transport(ClientTransportConfig<JSONRPCTransport> config, String agentName) {
     }
 
     public Transport jsonRpcTransport(RemoteAgent agent) {

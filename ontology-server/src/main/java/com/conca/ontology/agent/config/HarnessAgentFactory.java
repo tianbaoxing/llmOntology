@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.conca.ontology.a2a.discovery.RemoteAgent;
+import com.conca.ontology.a2a.service.A2aSubagentFactory;
 import com.conca.ontology.agent.middleware.ContentSecurityMiddleware;
 import com.conca.ontology.agent.middleware.PathBoundaryMiddleware;
 import com.conca.ontology.agent.middleware.RolePermissionMiddleware;
@@ -77,6 +79,7 @@ public class HarnessAgentFactory {
     private final ContentSecurityService contentSecurityService;
     private final RolePermissionService rolePermissionService;
     private final ToolOriginRegistry toolOriginRegistry;
+    private final A2aSubagentFactory a2aSubagents;
     /**
      * McpInfoService 经 ObjectProvider 延迟解析：其构造链已注入 ModelAgentRegistry →
      * 本工厂，直接构造注入会形成循环依赖（Spring Boot 2.6+ 默认禁止）；
@@ -99,7 +102,8 @@ public class HarnessAgentFactory {
             GeoLocationService geoLocationService,
             ContentSecurityService contentSecurityService,
             RolePermissionService rolePermissionService,
-            ToolOriginRegistry toolOriginRegistry) {
+            ToolOriginRegistry toolOriginRegistry,
+            A2aSubagentFactory a2aSubagents) {
         this.title = title;
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
@@ -115,6 +119,7 @@ public class HarnessAgentFactory {
         this.contentSecurityService = contentSecurityService;
         this.rolePermissionService = rolePermissionService;
         this.toolOriginRegistry = toolOriginRegistry;
+        this.a2aSubagents = a2aSubagents;
     }
 
     /** API key 是否已配置（未配置时主智能体单例注册为 NullBean，问答接口返回明确错误） */
@@ -190,10 +195,11 @@ public class HarnessAgentFactory {
             }
         }
 
+        List<RemoteAgent> remoteAgents = a2aSubagents.attachable();
         HarnessAgent.Builder builder = HarnessAgent.builder()
                 .name("ontology-assistant")
                 .description(title + "问答助手")
-                .sysPrompt(sysPrompt)
+                .sysPrompt(sysPrompt + delegation(remoteAgents))
                 .model(chatModel)
                 .workspace(Path.of(workspaceDir));
         if (distributedStoreEnabled) {
@@ -232,8 +238,42 @@ public class HarnessAgentFactory {
         if (globalSkillsDir != null) {
             builder.projectGlobalSkillsDir(globalSkillsDir);
         }
+
+        // A2A 远端智能体：名单里平台可调用的远端以子智能体形态接入（agent_spawn 委派，角色权限按名称管控）。
+        // 名单为装配时快照，名单变化后重启生效；取卡与远端调用失败只在委派时作为失败结果返回，不阻断装配
+        for (RemoteAgent remote : remoteAgents) {
+            builder.subagentFactory(remote.name(), describe(remote), id -> a2aSubagents.create(remote));
+        }
+        if (!remoteAgents.isEmpty()) {
+            log.info("A2A 远端子智能体已注册（{} 个）：{}", remoteAgents.size(),
+                    remoteAgents.stream().map(RemoteAgent::name).toList());
+        } else {
+            // 名单为空也要出声：否则远端明明在名单里、聊天里却一个都用不了，且日志无迹可查
+            log.info("A2A 远端子智能体：本次装配未接入任何远端（provider={}，名单为空）",
+                    a2aSubagents.provider());
+        }
+
         HarnessAgent agent = builder.build();
         log.info("HarnessAgent 已装配（model={}）", modelName);
         return agent;
+    }
+
+    private static String describe(RemoteAgent remote) {
+        return remote.description() == null || remote.description().isBlank() ? remote.name() : remote.description();
+    }
+
+    /** 有可接入的远端时，在系统提示词末尾追加委派规则与远端子智能体清单 */
+    private static String delegation(List<RemoteAgent> remoteAgents) {
+        if (remoteAgents.isEmpty()) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder()
+                .append("\n\n当用户问题与下列某个远端子智能体的能力描述匹配时，先委派它处理")
+                .append("（agent_spawn：agent_id 填该子智能体名称，task 传一句自然语言诉求，timeout_seconds 传 120），")
+                .append("再基于返回结果回答；与所有子智能体能力都无关的问题不要委派。\n当前可用的远端子智能体：");
+        for (RemoteAgent remote : remoteAgents) {
+            text.append("\n- ").append(remote.name()).append("：").append(describe(remote));
+        }
+        return text.toString();
     }
 }

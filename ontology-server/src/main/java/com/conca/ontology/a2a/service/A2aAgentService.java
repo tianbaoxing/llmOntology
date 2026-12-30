@@ -87,7 +87,7 @@ public class A2aAgentService {
         return "取卡失败（" + remote.baseUrl() + "）：" + messageOf(result);
     }
 
-    private static String messageOf(AgentCardFetcher.Result result) {
+    static String messageOf(AgentCardFetcher.Result result) {
         return switch (result.status()) {
             case UNAUTHORIZED -> result.withCredential() ? "凭证无效，请检查密钥配置（HTTP 401）"
                     : "远端要求鉴权（HTTP 401）";

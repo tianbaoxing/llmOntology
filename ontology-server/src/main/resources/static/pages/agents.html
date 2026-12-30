@@ -426,7 +426,7 @@ td .acts { display: flex; flex-wrap: wrap; gap: 6px; }
   <!-- A2A 智能体（远端 A2A 协议智能体的发现与展示，a2a- 前缀） -->
   <div id="tab-a2a" class="ag-wrap" style="display:none">
     <div class="ag-head">
-      <h2>A2A 智能体 <span class="ag-hint">A2A 协议远程智能体名单：发现、展示与连通测试，暂不接入自建智能体；鉴权要求由各远端的卡片声明，平台据此携带凭证（共享密钥经环境变量 A2A_JWT_SECRET 注入）；名单来源由配置 app.a2a.discovery.provider 决定，修改后重启生效</span></h2>
+      <h2>A2A 智能体 <span class="ag-hint">A2A 协议远程智能体名单：发现、展示与连通测试；名单里的远端全部以子智能体接入主智能体（凭证缺失也不拦注册，委派时才会被远端拒绝鉴权），名单变化后重启主智能体生效；鉴权要求由各远端的卡片声明，平台据此携带凭证（共享密钥经环境变量 A2A_JWT_SECRET 注入）；名单来源由配置 app.a2a.discovery.provider 决定，修改后重启生效</span></h2>
       <button class="btn primary" id="a2a-btn-refresh" onclick="a2aRefresh()">刷新名单</button>
     </div>
     <div id="a2a-status" class="a2a-status"></div>
